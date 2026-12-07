@@ -1,0 +1,122 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local React = require(ReplicatedStorage.Packages.React)
+local RegistryServiceClient = require(ReplicatedStorage.Source.Features.Registry.RegistryServiceClient)
+
+local function getSuggestsByInputBoxText(inputBoxText: string)
+	local hasSpaceAtEnd = inputBoxText:match("%s$") ~= nil
+	local formattedText = inputBoxText:gsub("^%s+", ""):gsub("%s+", " ")
+	local splittedFormattedText = formattedText == "" and {} or string.split(formattedText, " ")
+
+	local name = splittedFormattedText[1] or ""
+	local args = table.clone(splittedFormattedText)
+
+	if #args > 0 then
+		table.remove(args, 1)
+	end
+
+	local newSuggests = {}
+
+	if name ~= "" then
+		if #args == 0 and not hasSpaceAtEnd then
+			for _, command in RegistryServiceClient.commands do
+				if command.name ~= name and string.sub(command.name, 1, #name) == name then
+					table.insert(newSuggests, command.name)
+				end
+			end
+		else
+			for _, command in RegistryServiceClient.commands do
+				if command.name == name and command.autoComplete then
+					local currentArg = if hasSpaceAtEnd then "" else (args[#args] or "")
+
+					for _, suggest in command.autoComplete(name, args) or {} do
+						if
+							suggest ~= currentArg
+							and (currentArg == "" or string.sub(suggest, 1, #currentArg) == currentArg)
+						then
+							table.insert(newSuggests, suggest)
+						end
+					end
+
+					break
+				end
+			end
+		end
+
+		return newSuggests
+	end
+
+	return newSuggests
+end
+
+return function(
+	suggestContainerRef: React.Ref<Frame>,
+	inputBoxText: string,
+	suggests: { string },
+	setSuggests: ({ string }) -> (),
+	selectedSuggest: string?,
+	setSelectedSuggest: (string?) -> (),
+	setSpaceAfterSubmit: (boolean) -> ()
+)
+	React.useEffect(function()
+		if not RunService:IsRunning() then
+			return
+		end
+
+		setSuggests(getSuggestsByInputBoxText(inputBoxText))
+		setSelectedSuggest(nil)
+		setSpaceAfterSubmit(false)
+
+		return function() end
+	end, { inputBoxText })
+
+	React.useEffect(function()
+		if not RunService:IsRunning() then
+			return
+		end
+
+		local inputBegan = UserInputService.InputBegan:Connect(function(input)
+			if input.KeyCode == Enum.KeyCode.Up then
+				local currentIndex = table.find(suggests, selectedSuggest, 1) or 0
+				local nextSuggest = suggests[currentIndex - 1] or suggests[#suggests]
+
+				setSelectedSuggest(nextSuggest)
+			elseif input.KeyCode == Enum.KeyCode.Down then
+				local currentIndex = table.find(suggests, selectedSuggest, 1) or 0
+				local prevSuggest = suggests[currentIndex + 1] or suggests[1]
+
+				setSelectedSuggest(prevSuggest)
+			end
+		end)
+
+		if selectedSuggest then
+			local nextInputBoxText
+
+			if inputBoxText == "" or inputBoxText:match("%s$") then
+				nextInputBoxText = inputBoxText .. selectedSuggest
+			else
+				nextInputBoxText = inputBoxText:gsub("%S+$", selectedSuggest)
+			end
+
+			setSpaceAfterSubmit(#getSuggestsByInputBoxText(nextInputBoxText .. " ") > 0)
+		else
+			setSpaceAfterSubmit(false)
+		end
+
+		return function()
+			inputBegan:Disconnect()
+		end
+	end, { suggests, selectedSuggest })
+
+	React.useEffect(function()
+		if not RunService:IsRunning() then
+			return
+		end
+
+		suggestContainerRef.current.Visible = #suggests > 0
+
+		return function() end
+	end, { suggests })
+end

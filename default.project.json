@@ -1,0 +1,170 @@
+{
+  "emitLegacyScripts": false,
+  "name": "flood",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Source": {
+        "$className": "Folder",
+        "Features": {
+          "$className": "Folder",
+          "App": {
+            "$className": "Folder",
+            "UI": {
+              "$className": "Folder",
+              "Components": {
+                "$className": "Folder",
+                "Vgui": {
+                  "$className": "Folder",
+                  "DScrollPanel": {
+                    "$path": "src/features/app/ui/components/vgui/DScrollPanel.luau"
+                  }
+                }
+              },
+              "root.story": {
+                "$path": "src/features/app/ui/root.story.luau"
+              },
+              "RootUI": {
+                "$path": "src/features/app/ui/RootUI.luau"
+              }
+            }
+          },
+          "Console": {
+            "$className": "Folder",
+            "UI": {
+              "$className": "Folder",
+              "Components": {
+                "$className": "Folder",
+                "Suggest": {
+                  "$path": "src/features/console/ui/components/Suggest.luau"
+                }
+              },
+              "ConsoleRoot": {
+                "$path": "src/features/console/ui/ConsoleRoot.luau"
+              },
+              "Hooks": {
+                "$className": "Folder",
+                "useAutoComplete": {
+                  "$path": "src/features/console/ui/hooks/useAutoComplete.luau"
+                },
+                "useMove": {
+                  "$path": "src/features/console/ui/hooks/useMove.luau"
+                },
+                "useResize": {
+                  "$path": "src/features/console/ui/hooks/useResize.luau"
+                }
+              }
+            }
+          },
+          "Output": {
+            "$className": "Folder",
+            "Modules": {
+              "$className": "Folder",
+              "FilterMessageType": {
+                "$path": "src/features/output/modules/FilterMessageType.luau"
+              }
+            },
+            "OutputServiceClient": {
+              "$path": "src/features/output/OutputServiceClient.luau"
+            }
+          },
+          "Registry": {
+            "$className": "Folder",
+            "Modules": {
+              "$className": "Folder",
+              "BuiltInCommands": {
+                "$className": "Folder",
+                "clearClient": {
+                  "$path": "src/features/registry/modules/builtInCommands/clearClient.luau"
+                },
+                "kickClient": {
+                  "$path": "src/features/registry/modules/builtInCommands/kickClient.luau"
+                }
+              }
+            },
+            "RegistryServiceClient": {
+              "$path": "src/features/registry/RegistryServiceClient.luau"
+            },
+            "RegistryServiceUtils": {
+              "$path": "src/features/registry/RegistryServiceUtils.luau"
+            }
+          }
+        },
+        "Core": {
+          "$className": "Folder",
+          "UI": {
+            "$className": "Folder",
+            "ColorizeText": {
+              "$path": "src/core/ui/ColorizeText.luau"
+            },
+            "EscapeText": {
+              "$path": "src/core/ui/EscapeText.luau"
+            },
+            "Fonts": {
+              "$path": "src/core/ui/Fonts.luau"
+            },
+            "IsMouseEntered": {
+              "$path": "src/core/ui/IsMouseEntered.luau"
+            },
+            "IsVisible": {
+              "$path": "src/core/ui/IsVisible.luau"
+            }
+          }
+        },
+        "Game": {
+          "$className": "Folder"
+        },
+        "StartUp": {
+          "$className": "Folder",
+          "Client": {
+            "$path": "src/startup/Client.client.luau"
+          },
+          "UI": {
+            "$path": "src/startup/UI.luau"
+          }
+        }
+      },
+      "Packages": {
+        "$path": "Packages"
+      }
+    },
+    "ServerScriptService": {
+      "Features": {
+        "$className": "Folder",
+        "Output": {
+          "$className": "Folder",
+          "OutputServiceServer": {
+            "$path": "src/features/output/OutputServiceServer.luau"
+          }
+        },
+        "Registry": {
+          "$className": "Folder",
+          "Modules": {
+            "$className": "Folder",
+            "BuiltInCommands": {
+              "$className": "Folder",
+              "kickServer": {
+                "$path": "src/features/registry/modules/builtInCommands/kickServer.luau"
+              }
+            }
+          },
+          "RegistryServiceServer": {
+            "$path": "src/features/registry/RegistryServiceServer.luau"
+          }
+        }
+      },
+      "Core": {
+        "$className": "Folder"
+      },
+      "Game": {
+        "$className": "Folder"
+      },
+      "StartUp": {
+        "$className": "Folder",
+        "Server": {
+          "$path": "src/startup/Server.server.luau"
+        }
+      }
+    }
+  }
+}
