@@ -56,6 +56,18 @@
               }
             }
           },
+          "Movement": {
+            "$className": "Folder",
+            "Classes": {
+              "$className": "Folder",
+              "MovementController": {
+                "$path": "src/features/movement/classes/MovementController.luau"
+              }
+            },
+            "MovementServiceClient": {
+              "$path": "src/features/movement/MovementServiceClient.luau"
+            }
+          },
           "Output": {
             "$className": "Folder",
             "Modules": {
