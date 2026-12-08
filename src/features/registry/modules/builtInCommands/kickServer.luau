@@ -16,7 +16,14 @@ return function()
 				local targetPlayer = Players:FindFirstChild(targetPlayerName) :: Player?
 
 				if targetPlayer then
-					local message = args[2] or DEFAULT_MESSAGE
+					local message = DEFAULT_MESSAGE
+					local words = table.clone(args)
+
+					table.remove(words, 1)
+
+					for i, word in words do
+						message = i == 1 and word or message .. " " .. word
+					end
 
 					targetPlayer:Kick(message)
 
