@@ -56,7 +56,7 @@ return function()
 	local suggests, setSuggests = React.useState({} :: { string })
 	local selectedSuggest, setSelectedSuggest = React.useState(nil :: string?)
 	local spaceAfterSubmit, setSpaceAfterSubmit = React.useState(false)
-	local shown, setShown = React.useState(true)
+	local shown, setShown = React.useState(false)
 
 	local function submit()
 		if RunService:IsRunning() then

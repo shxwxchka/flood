@@ -8,6 +8,8 @@ return function()
 		name = "kick",
 		callback = function() end,
 		autoComplete = function(_, args)
+			print(args)
+
 			if #args == 1 then
 				local playersNames = {}
 

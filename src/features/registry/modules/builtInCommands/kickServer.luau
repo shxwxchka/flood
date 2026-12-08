@@ -16,13 +16,13 @@ return function()
 				local targetPlayer = Players:FindFirstChild(targetPlayerName) :: Player?
 
 				if targetPlayer then
-					local message = args[2]
+					local message = args[2] or DEFAULT_MESSAGE
 
 					targetPlayer:Kick(message)
 
 					OutputServiceServer:messageOnClient(
 						player,
-						"Dropped " .. targetPlayerName .. " from server (" .. (message or DEFAULT_MESSAGE) .. ")"
+						"Dropped " .. targetPlayerName .. " from server (" .. message .. ")"
 					)
 				else
 					OutputServiceServer:messageOnClient(player, 'Player "' .. targetPlayerName .. '" not found')
