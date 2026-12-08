@@ -104,6 +104,9 @@
         },
         "Core": {
           "$className": "Folder",
+          "CreatePart": {
+            "$path": "src/core/CreatePart.luau"
+          },
           "UI": {
             "$className": "Folder",
             "ColorizeText": {
@@ -143,6 +146,18 @@
     "ServerScriptService": {
       "Features": {
         "$className": "Folder",
+        "Agents": {
+          "$className": "Folder",
+          "AgentServiceServer": {
+            "$path": "src/features/agents/AgentServiceServer.luau"
+          },
+          "Classes": {
+            "$className": "Folder",
+            "AgentServer": {
+              "$path": "src/features/agents/classes/AgentServer.luau"
+            }
+          }
+        },
         "Output": {
           "$className": "Folder",
           "OutputServiceServer": {
