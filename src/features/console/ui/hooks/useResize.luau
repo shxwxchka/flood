@@ -3,7 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local React = require(ReplicatedStorage.Packages.React)
 
 local function bindDragDetector(
-	containerRef: React.Ref<Frame>,
+	windowRef: React.Ref<Frame>,
 	dragDetectorRef: React.Ref<DragDetector>,
 	dx: number,
 	dy: number,
@@ -20,14 +20,14 @@ local function bindDragDetector(
 		startPosition = nil
 	end
 
-	local dragStart = dragDetectorRef.current.DragStart:Connect(function(position: Vector2)
+	local dragStartConn = dragDetectorRef.current.DragStart:Connect(function(position: Vector2)
 		startInputPosition = position
-		startAbsoluteSize = containerRef.current.AbsoluteSize
-		startPosition = containerRef.current.Position
+		startAbsoluteSize = windowRef.current.AbsoluteSize
+		startPosition = windowRef.current.Position
 	end)
 
-	local dragContinue = dragDetectorRef.current.DragContinue:Connect(function(position: Vector2)
-		local anchorPoint = containerRef.current.AnchorPoint
+	local dragContinueConn = dragDetectorRef.current.DragContinue:Connect(function(position: Vector2)
+		local anchorPoint = windowRef.current.AnchorPoint
 		local delta = position - startInputPosition
 
 		local newWidth = math.max(minWidth, startAbsoluteSize.X + delta.X * dx)
@@ -46,8 +46,8 @@ local function bindDragDetector(
 			elseif dy < 0 then -deltaHeight * (1 - anchorPoint.Y)
 			else 0
 
-		containerRef.current.Size = UDim2.fromOffset(newWidth, newHeight)
-		containerRef.current.Position = UDim2.new(
+		windowRef.current.Size = UDim2.fromOffset(newWidth, newHeight)
+		windowRef.current.Position = UDim2.new(
 			startPosition.X.Scale,
 			startPosition.X.Offset + offsetX,
 			startPosition.Y.Scale,
@@ -55,18 +55,18 @@ local function bindDragDetector(
 		)
 	end)
 
-	local dragEnd = dragDetectorRef.current.DragEnd:Connect(resetDragDetector)
+	local dragEndConn = dragDetectorRef.current.DragEnd:Connect(resetDragDetector)
 
 	return function()
 		resetDragDetector()
-		dragStart:Disconnect()
-		dragContinue:Disconnect()
-		dragEnd:Disconnect()
+		dragStartConn:Disconnect()
+		dragContinueConn:Disconnect()
+		dragEndConn:Disconnect()
 	end
 end
 
 return function(
-	containerRef: React.Ref<Frame>,
+	windowRef: React.Ref<Frame>,
 	topDragDetectorRef: React.Ref<DragDetector>,
 	bottomDragDetectorRef: React.Ref<DragDetector>,
 	leftDragDetectorRef: React.Ref<DragDetector>,
@@ -97,7 +97,7 @@ return function(
 		for _, dragDetector in dragDetectors do
 			table.insert(
 				cleanups,
-				bindDragDetector(containerRef, dragDetector.ref, dragDetector.dx, dragDetector.dy, minWidth, minHeight)
+				bindDragDetector(windowRef, dragDetector.ref, dragDetector.dx, dragDetector.dy, minWidth, minHeight)
 			)
 		end
 

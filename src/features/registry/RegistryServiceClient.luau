@@ -10,7 +10,7 @@ local builtInCommands = ReplicatedStorage.Source.Features.Registry.Modules.Built
 local RegistryServiceClient = {}
 
 type CommandCallback = (name: string, args: { string }?) -> ()
-type CommandAutoComplete = (name: string, args: { string }?) -> { string }
+type CommandAutoComplete = (name: string, args: { string }?) -> ({ string }, boolean)
 
 type Command = {
 	name: string,

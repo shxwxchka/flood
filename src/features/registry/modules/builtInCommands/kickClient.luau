@@ -15,10 +15,10 @@ return function()
 					table.insert(playersNames, player.Name)
 				end
 
-				return playersNames
+				return playersNames, true
 			end
 
-			return {}
+			return {}, true
 		end,
 	})
 end

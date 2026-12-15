@@ -1,12 +1,15 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local React = require(ReplicatedStorage.Packages.React)
+local Fonts = require(ReplicatedStorage.Source.Core.UI.Fonts)
 
 local e = React.createElement
 
 type SuggestProps = {
 	suggest: string,
 	selectedSuggest: string?,
+	setSelectedSuggest: (string?) -> (),
+	submit: () -> (),
 }
 
 local COLORS = {
@@ -14,14 +17,6 @@ local COLORS = {
 	SUGGEST_TEXT = Color3.fromRGB(79, 79, 79),
 	SUGGEST_SELECTED = Color3.fromRGB(133, 184, 241),
 	SUGGEST_TEXT_SELECTED = Color3.fromRGB(255, 255, 255),
-}
-
-local FONTS = {
-	RobotoMonoLight = Font.new(
-		"rbxasset://fonts/families/RobotoMono.json",
-		Enum.FontWeight.Light,
-		Enum.FontStyle.Normal
-	),
 }
 
 return function(props: SuggestProps)
@@ -46,38 +41,30 @@ return function(props: SuggestProps)
 		end
 	end, { props.selectedSuggest })
 
-	return e("Frame", {
-		Size = UDim2.fromOffset(14, 14),
+	return e("TextButton", {
+		Size = UDim2.new(1, 0, 0, 14),
 		BackgroundColor3 = suggestColor,
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
+		AutoButtonColor = false,
+		Text = props.suggest,
+		TextColor3 = suggestTextColor,
+		TextSize = 13,
+		FontFace = Fonts.RobotoMonoLight,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		AutomaticSize = Enum.AutomaticSize.X,
+		[React.Event.MouseEnter] = function()
+			props.setSelectedSuggest(props.suggest)
+		end,
+		[React.Event.MouseButton1Up] = function()
+			if props.selectedSuggest == props.suggest then
+				props.submit()
+			end
+		end,
 	}, {
-		TextLabel = e("TextLabel", {
-			Size = UDim2.fromOffset(0, 14),
-			BackgroundTransparency = 1,
-			Text = props.suggest,
-			TextColor3 = suggestTextColor,
-			TextSize = 13,
-			FontFace = FONTS.RobotoMonoLight,
-			AutomaticSize = Enum.AutomaticSize.X,
-		}, {
-			Padding = e("UIPadding", {
-				PaddingLeft = UDim.new(0, 4),
-				PaddingRight = UDim.new(0, 8),
-			}),
-		}),
-		Button = e("TextButton", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			TextTransparency = 1,
-			[React.Event.MouseEnter] = function()
-				selected()
-			end,
-			[React.Event.MouseLeave] = function()
-				deselected()
-			end,
-			[React.Event.MouseButton1Up] = function() end,
+		Padding = e("UIPadding", {
+			PaddingLeft = UDim.new(0, 4),
+			PaddingRight = UDim.new(0, 8),
 		}),
 	})
 end

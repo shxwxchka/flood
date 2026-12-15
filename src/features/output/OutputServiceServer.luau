@@ -28,6 +28,10 @@ function OutputServiceServer.messageOnClient(
 	self.networker:fire(player, "message", message, messageType)
 end
 
+function OutputServiceServer.messageAllClients(self: OutputServiceServer, message: string, messageType: string)
+	self.networker:fireAll("message", message, messageType)
+end
+
 type OutputServiceServer = typeof(OutputServiceServer) & {
 	networker: Networker.Server,
 	messageOut: Signal.Signal<string, string>,

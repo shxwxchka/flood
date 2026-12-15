@@ -4,7 +4,7 @@ local MovementController = require(ReplicatedStorage.Source.Features.Movement.Cl
 
 local MovementServiceClient = {}
 
-function MovementServiceClient.init(self: MovementServiceClient) end
+function MovementServiceClient.init(_self: MovementServiceClient) end
 
 function MovementServiceClient.createMovementController(_self: MovementServiceClient)
 	local movementController = MovementController.new()

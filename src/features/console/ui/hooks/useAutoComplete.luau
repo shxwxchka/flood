@@ -5,7 +5,11 @@ local UserInputService = game:GetService("UserInputService")
 local React = require(ReplicatedStorage.Packages.React)
 local RegistryServiceClient = require(ReplicatedStorage.Source.Features.Registry.RegistryServiceClient)
 
-local function getSuggestsByInputBoxText(inputBoxText: string)
+local function isTypingCommandName(inputBoxText: string): boolean
+	return inputBoxText:match("^%s*%S*$") ~= nil
+end
+
+local function getAutoCompleteByInputBoxText(inputBoxText: string): ({ string }, boolean)
 	local hasSpaceAtEnd = inputBoxText:match("%s$") ~= nil
 	local formattedText = inputBoxText:gsub("^%s+", ""):gsub("%s+", " ")
 	local splittedFormattedText = formattedText == "" and {} or string.split(formattedText, " ")
@@ -18,37 +22,41 @@ local function getSuggestsByInputBoxText(inputBoxText: string)
 	end
 
 	local newSuggests = {}
+	local spaceAfterSubmit = false
 
-	if name ~= "" then
-		if #args == 0 and not hasSpaceAtEnd then
-			for _, command in RegistryServiceClient.commands do
-				if command.name ~= name and string.sub(command.name, 1, #name) == name then
-					table.insert(newSuggests, command.name)
-				end
-			end
-		else
-			for _, command in RegistryServiceClient.commands do
-				if command.name == name and command.autoComplete then
-					local currentArg = if hasSpaceAtEnd then "" else (args[#args] or "")
-
-					for _, suggest in command.autoComplete(name, args) or {} do
-						if
-							suggest ~= currentArg
-							and (currentArg == "" or string.sub(suggest, 1, #currentArg) == currentArg)
-						then
-							table.insert(newSuggests, suggest)
-						end
-					end
-
-					break
-				end
-			end
-		end
-
-		return newSuggests
+	if name == "" then
+		return newSuggests, spaceAfterSubmit
 	end
 
-	return newSuggests
+	if #args == 0 and not hasSpaceAtEnd then
+		for _, command in RegistryServiceClient.commands do
+			if command.name ~= name and string.sub(command.name, 1, #name) == name then
+				table.insert(newSuggests, command.name)
+			end
+		end
+	else
+		for _, command in RegistryServiceClient.commands do
+			if command.name == name and command.autoComplete then
+				local currentArg = if hasSpaceAtEnd then "" else (args[#args] or "")
+				local suggestions, addSpace = command.autoComplete(name, args)
+
+				spaceAfterSubmit = addSpace == true
+
+				for _, suggest in suggestions or {} do
+					if
+						suggest ~= currentArg
+						and (currentArg == "" or string.sub(suggest, 1, #currentArg) == currentArg)
+					then
+						table.insert(newSuggests, suggest)
+					end
+				end
+
+				break
+			end
+		end
+	end
+
+	return newSuggests, spaceAfterSubmit
 end
 
 return function(
@@ -65,7 +73,9 @@ return function(
 			return
 		end
 
-		setSuggests(getSuggestsByInputBoxText(inputBoxText))
+		local newSuggests = getAutoCompleteByInputBoxText(inputBoxText)
+
+		setSuggests(newSuggests)
 		setSelectedSuggest(nil)
 		setSpaceAfterSubmit(false)
 
@@ -77,7 +87,7 @@ return function(
 			return
 		end
 
-		local inputBegan = UserInputService.InputBegan:Connect(function(input)
+		local inputBeganConn = UserInputService.InputBegan:Connect(function(input)
 			if input.KeyCode == Enum.KeyCode.Up then
 				local currentIndex = table.find(suggests, selectedSuggest, 1) or 0
 				local nextSuggest = suggests[currentIndex - 1] or suggests[#suggests]
@@ -92,23 +102,23 @@ return function(
 		end)
 
 		if selectedSuggest then
-			local nextInputBoxText
+			if isTypingCommandName(inputBoxText) then
+				local nextSuggests, addSpace = getAutoCompleteByInputBoxText(selectedSuggest .. " ")
 
-			if inputBoxText == "" or inputBoxText:match("%s$") then
-				nextInputBoxText = inputBoxText .. selectedSuggest
+				setSpaceAfterSubmit(addSpace or #nextSuggests > 0)
 			else
-				nextInputBoxText = inputBoxText:gsub("%S+$", selectedSuggest)
-			end
+				local _, addSpace = getAutoCompleteByInputBoxText(inputBoxText)
 
-			setSpaceAfterSubmit(#getSuggestsByInputBoxText(nextInputBoxText .. " ") > 0)
+				setSpaceAfterSubmit(addSpace)
+			end
 		else
 			setSpaceAfterSubmit(false)
 		end
 
 		return function()
-			inputBegan:Disconnect()
+			inputBeganConn:Disconnect()
 		end
-	end, { suggests, selectedSuggest })
+	end, { suggests, selectedSuggest, inputBoxText })
 
 	React.useEffect(function()
 		if not RunService:IsRunning() then

@@ -4,6 +4,7 @@ local UserInputService = game:GetService("UserInputService")
 local React = require(ReplicatedStorage.Packages.React)
 local IsMouseEntered = require(ReplicatedStorage.Source.Core.UI.IsMouseEntered)
 local IsVisible = require(ReplicatedStorage.Source.Core.UI.IsVisible)
+local Assets = require(ReplicatedStorage.Source.Game.Assets)
 
 local e = React.createElement
 
@@ -90,7 +91,7 @@ return function(props: DScrollPanelProps)
 	end, {})
 
 	React.useEffect(function()
-		local mouseButton1Down = scrollDraggerButtonRef.current.MouseButton1Down:Connect(function()
+		local mouseButton1DownConn = scrollDraggerButtonRef.current.MouseButton1Down:Connect(function()
 			local mouseLocation = UserInputService:GetMouseLocation()
 
 			setDragMouseY(mouseLocation.Y)
@@ -99,7 +100,7 @@ return function(props: DScrollPanelProps)
 		end)
 
 		return function()
-			mouseButton1Down:Disconnect()
+			mouseButton1DownConn:Disconnect()
 		end
 	end, {})
 
@@ -108,7 +109,7 @@ return function(props: DScrollPanelProps)
 			return
 		end
 
-		local inputEnded = UserInputService.InputEnded:Connect(function(input)
+		local inputEndedConn = UserInputService.InputEnded:Connect(function(input)
 			if
 				input.UserInputType == Enum.UserInputType.MouseButton1
 				or input.UserInputType == Enum.UserInputType.Touch
@@ -117,7 +118,7 @@ return function(props: DScrollPanelProps)
 			end
 		end)
 
-		local inputChanged = UserInputService.InputChanged:Connect(function(input)
+		local inputChangedConn = UserInputService.InputChanged:Connect(function(input)
 			if
 				input.UserInputType ~= Enum.UserInputType.MouseMovement
 				and input.UserInputType ~= Enum.UserInputType.Touch
@@ -152,8 +153,8 @@ return function(props: DScrollPanelProps)
 		end)
 
 		return function()
-			inputEnded:Disconnect()
-			inputChanged:Disconnect()
+			inputEndedConn:Disconnect()
+			inputChangedConn:Disconnect()
 		end
 	end, {
 		scrollDraggerHolded,
@@ -162,7 +163,7 @@ return function(props: DScrollPanelProps)
 	})
 
 	React.useEffect(function()
-		local inputChanged = UserInputService.InputChanged:Connect(function(input)
+		local inputChangedConn = UserInputService.InputChanged:Connect(function(input)
 			if
 				input.UserInputType == Enum.UserInputType.MouseWheel
 				and IsVisible(hitboxRef.current)
@@ -173,7 +174,7 @@ return function(props: DScrollPanelProps)
 		end)
 
 		return function()
-			inputChanged:Disconnect()
+			inputChangedConn:Disconnect()
 		end
 	end)
 
@@ -219,7 +220,7 @@ return function(props: DScrollPanelProps)
 			Icon = e("ImageLabel", {
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
-				Image = "rbxassetid://94786583281859",
+				Image = Assets.materials.vgui.scroll_up,
 				ImageColor3 = COLORS.SCROLL_UP_ICON,
 				ref = scrollUpIconRef,
 			}),
@@ -267,7 +268,7 @@ return function(props: DScrollPanelProps)
 			Icon = e("ImageLabel", {
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
-				Image = "rbxassetid://138714238707786",
+				Image = Assets.materials.vgui.scroll_down,
 				ImageColor3 = COLORS.SCROLL_DOWN_ICON,
 				ref = scrollDownIconRef,
 			}),

@@ -8,6 +8,15 @@
         "$className": "Folder",
         "Features": {
           "$className": "Folder",
+          "Agents": {
+            "$className": "Folder",
+            "Classes": {
+              "$className": "Folder",
+              "AgentClient": {
+                "$path": "src/features/agents/classes/AgentClient.luau"
+              }
+            }
+          },
           "App": {
             "$className": "Folder",
             "UI": {
@@ -16,6 +25,15 @@
                 "$className": "Folder",
                 "Vgui": {
                   "$className": "Folder",
+                  "DButton": {
+                    "$path": "src/features/app/ui/components/vgui/DButton.luau"
+                  },
+                  "DImage": {
+                    "$path": "src/features/app/ui/components/vgui/DImage.luau"
+                  },
+                  "DImageButton": {
+                    "$path": "src/features/app/ui/components/vgui/DImageButton.luau"
+                  },
                   "DScrollPanel": {
                     "$path": "src/features/app/ui/components/vgui/DScrollPanel.luau"
                   }
@@ -50,9 +68,33 @@
                 "useMove": {
                   "$path": "src/features/console/ui/hooks/useMove.luau"
                 },
+                "useOutputBoxSizer": {
+                  "$path": "src/features/console/ui/hooks/useOutputBoxSizer.luau"
+                },
+                "useOutputHistory": {
+                  "$path": "src/features/console/ui/hooks/useOutputHistory.luau"
+                },
                 "useResize": {
                   "$path": "src/features/console/ui/hooks/useResize.luau"
+                },
+                "useSuggestsContainerSizer": {
+                  "$path": "src/features/console/ui/hooks/useSuggestsContainerSizer.luau"
                 }
+              }
+            }
+          },
+          "Loading": {
+            "$className": "Folder",
+            "LoadingServiceClient": {
+              "$path": "src/features/loading/LoadingServiceClient.luau"
+            },
+            "LoadingServiceUtils": {
+              "$path": "src/features/loading/LoadingServiceUtils.luau"
+            },
+            "UI": {
+              "$className": "Folder",
+              "LoadingRoot": {
+                "$path": "src/features/loading/ui/LoadingRoot.luau"
               }
             }
           },
@@ -80,17 +122,41 @@
               "$path": "src/features/output/OutputServiceClient.luau"
             }
           },
+          "Props": {
+            "$className": "Folder",
+            "Modules": {
+              "$className": "Folder",
+              "PropsConfig": {
+                "$path": "src/features/props/modules/PropsConfig.luau"
+              },
+              "PropsConfigs": {
+                "$className": "Folder",
+                "cube": {
+                  "$path": "src/features/props/modules/propsConfigs/cube.luau"
+                }
+              }
+            }
+          },
           "Registry": {
             "$className": "Folder",
             "Modules": {
               "$className": "Folder",
               "BuiltInCommands": {
                 "$className": "Folder",
+                "banClient": {
+                  "$path": "src/features/registry/modules/builtInCommands/banClient.luau"
+                },
                 "clearClient": {
                   "$path": "src/features/registry/modules/builtInCommands/clearClient.luau"
                 },
+                "echoClient": {
+                  "$path": "src/features/registry/modules/builtInCommands/echoClient.luau"
+                },
                 "kickClient": {
                   "$path": "src/features/registry/modules/builtInCommands/kickClient.luau"
+                },
+                "killClient": {
+                  "$path": "src/features/registry/modules/builtInCommands/killClient.luau"
                 }
               }
             },
@@ -104,8 +170,11 @@
         },
         "Core": {
           "$className": "Folder",
-          "CreatePart": {
-            "$path": "src/core/CreatePart.luau"
+          "Plateform": {
+            "$className": "Folder",
+            "PlaySound": {
+              "$path": "src/core/plateform/PlaySound.luau"
+            }
           },
           "UI": {
             "$className": "Folder",
@@ -127,7 +196,10 @@
           }
         },
         "Game": {
-          "$className": "Folder"
+          "$className": "Folder",
+          "Assets": {
+            "$path": "src/game/Assets.luau"
+          }
         },
         "StartUp": {
           "$className": "Folder",
@@ -158,10 +230,25 @@
             }
           }
         },
+        "Loading": {
+          "$className": "Folder",
+          "LoadingServiceServer": {
+            "$path": "src/features/loading/LoadingServiceServer.luau"
+          }
+        },
         "Output": {
           "$className": "Folder",
           "OutputServiceServer": {
             "$path": "src/features/output/OutputServiceServer.luau"
+          }
+        },
+        "Props": {
+          "$className": "Folder",
+          "PropsServiceServer": {
+            "$path": "src/features/props/PropsServiceServer.luau"
+          },
+          "PropsServiceServerUtils": {
+            "$path": "src/features/props/PropsServiceServerUtils.luau"
           }
         },
         "Registry": {
@@ -170,13 +257,25 @@
             "$className": "Folder",
             "BuiltInCommands": {
               "$className": "Folder",
+              "banServer": {
+                "$path": "src/features/registry/modules/builtInCommands/banServer.luau"
+              },
               "kickServer": {
                 "$path": "src/features/registry/modules/builtInCommands/kickServer.luau"
+              },
+              "killServer": {
+                "$path": "src/features/registry/modules/builtInCommands/killServer.luau"
               }
             }
           },
           "RegistryServiceServer": {
             "$path": "src/features/registry/RegistryServiceServer.luau"
+          }
+        },
+        "Water": {
+          "$className": "Folder",
+          "WaterServiceServer": {
+            "$path": "src/features/water/WaterServiceServer.luau"
           }
         }
       },
