@@ -6,9 +6,9 @@ local Hook = require(ReplicatedStorage.Source.Core.Util.Hook)
 local Admins = require(ReplicatedStorage.Source.Features.Registry.Modules.Admins)
 
 local ADMIN_COMMANDS = {
-	"kick",
-	"ban",
-	"sv_cheats",
+	--"kick",
+	--"ban",
+	--"sv_cheats",
 }
 
 return function()

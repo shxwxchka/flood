@@ -37,7 +37,9 @@ return function()
 			local reason = DEFAULT_REASON
 			local words = table.clone(args)
 
-			table.remove(words, 1)
+			for _ = 1, 2 do
+				table.remove(words, 1)
+			end
 
 			for i, word in words do
 				reason = i == 1 and word or reason .. " " .. word
