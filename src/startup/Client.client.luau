@@ -1,12 +1,16 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Hook = require(ReplicatedStorage.Source.Core.Util.Hook)
 local LoadingServiceClient = require(ReplicatedStorage.Source.Features.Loading.LoadingServiceClient)
 local MovementServiceClient = require(ReplicatedStorage.Source.Features.Movement.MovementServiceClient)
 local UI = require(script.Parent.UI)
 local OutputServiceClient = require(ReplicatedStorage.Source.Features.Output.OutputServiceClient)
 local RegistryServiceClient = require(ReplicatedStorage.Source.Features.Registry.RegistryServiceClient)
+local StateService = require(ReplicatedStorage.Source.Features.State.StateService)
 
+Hook:init()
 OutputServiceClient:init()
+StateService:init()
 RegistryServiceClient:init()
 MovementServiceClient:init()
 LoadingServiceClient:init()

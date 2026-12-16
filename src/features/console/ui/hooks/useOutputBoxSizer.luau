@@ -12,7 +12,7 @@ local function resizeOutputBox(outputBoxRef: React.Ref<TextBox>, outputBoxPaddin
 	local width = math.max(1, outputBoxRef.current.AbsoluteSize.X - paddingLeft - paddingRight)
 
 	local textBoundsParams = Instance.new("GetTextBoundsParams")
-	textBoundsParams.Text = string.gsub(outputBoxRef.current.Text, "<[^>]->", "")
+	textBoundsParams.Text = string.gsub(outputBoxRef.current.ContentText, "<[^>]->", "")
 	textBoundsParams.Font = outputBoxRef.current.FontFace
 	textBoundsParams.Size = outputBoxRef.current.TextSize
 	textBoundsParams.Width = width

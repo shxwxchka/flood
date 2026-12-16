@@ -1,12 +1,17 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Hook = require(ReplicatedStorage.Source.Core.Util.Hook)
+local StateService = require(ReplicatedStorage.Source.Features.State.StateService)
 local AgentServiceServer = require(ServerScriptService.Features.Agents.AgentServiceServer)
 local LoadingServiceServer = require(ServerScriptService.Features.Loading.LoadingServiceServer)
 local OutputServiceServer = require(ServerScriptService.Features.Output.OutputServiceServer)
 local PropsServiceServer = require(ServerScriptService.Features.Props.PropsServiceServer)
 local RegistryServiceServer = require(ServerScriptService.Features.Registry.RegistryServiceServer)
 
+Hook:init()
 OutputServiceServer:init()
+StateService:init()
 RegistryServiceServer:init()
 PropsServiceServer:init()
 AgentServiceServer:init()

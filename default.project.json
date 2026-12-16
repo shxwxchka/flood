@@ -141,6 +141,9 @@
             "$className": "Folder",
             "Modules": {
               "$className": "Folder",
+              "Admins": {
+                "$path": "src/features/registry/modules/Admins.luau"
+              },
               "BuiltInCommands": {
                 "$className": "Folder",
                 "banClient": {
@@ -158,6 +161,18 @@
                 "killClient": {
                   "$path": "src/features/registry/modules/builtInCommands/killClient.luau"
                 }
+              },
+              "BuiltInConVars": {
+                "$className": "Folder",
+                "sv_cheats_client": {
+                  "$path": "src/features/registry/modules/builtInConVars/sv_cheats_client.luau"
+                }
+              },
+              "BuiltInHooks": {
+                "$className": "Folder",
+                "PermissionsClient": {
+                  "$path": "src/features/registry/modules/builtInHooks/PermissionsClient.luau"
+                }
               }
             },
             "RegistryServiceClient": {
@@ -165,6 +180,12 @@
             },
             "RegistryServiceUtils": {
               "$path": "src/features/registry/RegistryServiceUtils.luau"
+            }
+          },
+          "State": {
+            "$className": "Folder",
+            "StateService": {
+              "$path": "src/features/state/StateService.luau"
             }
           }
         },
@@ -192,6 +213,12 @@
             },
             "IsVisible": {
               "$path": "src/core/ui/IsVisible.luau"
+            }
+          },
+          "Util": {
+            "$className": "Folder",
+            "Hook": {
+              "$path": "src/core/util/Hook.luau"
             }
           }
         },
@@ -265,6 +292,18 @@
               },
               "killServer": {
                 "$path": "src/features/registry/modules/builtInCommands/killServer.luau"
+              }
+            },
+            "BuiltInConVars": {
+              "$className": "Folder",
+              "sv_cheats_server": {
+                "$path": "src/features/registry/modules/builtInConVars/sv_cheats_server.luau"
+              }
+            },
+            "BuiltInHooks": {
+              "$className": "Folder",
+              "PermissionsServer": {
+                "$path": "src/features/registry/modules/builtInHooks/PermissionsServer.luau"
               }
             }
           },
