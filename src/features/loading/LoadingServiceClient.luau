@@ -1,5 +1,6 @@
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local LoadingServiceUtils = require(script.Parent.LoadingServiceUtils)
 local Charm = require(ReplicatedStorage.Packages.Charm)
@@ -56,7 +57,7 @@ function LoadingServiceClient.startLoading(self: LoadingServiceClient)
 	insertAsset(Assets.materials, "material")
 	insertAsset(Assets.sound, "sound")
 
-	self.loadingStatus("soundLoading")
+	self.loadingStatus("assetsLoading")
 	self.assetsLoaded(0)
 	self.maxAssetsLoaded(#content)
 
@@ -79,14 +80,67 @@ function LoadingServiceClient.startLoading(self: LoadingServiceClient)
 				OutputServiceClient:message('Downloaded asset: "' .. asset.path .. '"')
 			elseif status == Enum.AssetFetchStatus.Failure then
 				OutputServiceClient:message('Failed to download asset: "' .. asset.path .. '"', "warn")
-			elseif status == Enum.AssetFetchStatus.TimedOut then
-				OutputServiceClient:message('Asset downloading timed out: "' .. asset.path .. '"', "warn")
 			end
 		end)
 
 		if self.loadingCanceled() then
 			break
 		end
+	end
+
+	self.loadingStatus("assetsLoaded")
+
+	OutputServiceClient:message("Assets downloaded!")
+
+	task.wait(1)
+
+	if self.loadingCanceled() then
+		return
+	end
+
+	local map = Workspace:FindFirstChild("Map") :: Folder?
+
+	if map then
+		self.loadingStatus("mapLoading")
+		self.assetsLoaded(0)
+		self.maxAssetsLoaded(1)
+		self.currentAssetPath(nil)
+
+		OutputServiceClient:message("Downloading map...")
+
+		for _, descendant in map:GetDescendants() do
+			ContentProvider:PreloadAsync({ descendant })
+
+			if self.loadingCanceled() then
+				break
+			end
+		end
+
+		self.loadingStatus("mapLoaded")
+		self.assetsLoaded(1)
+		self.maxAssetsLoaded(1)
+
+		OutputServiceClient:message("Map downloaded!")
+	end
+
+	if self.loadingCanceled() then
+		return
+	end
+
+	task.wait(1)
+
+	if self.loadingCanceled() then
+		return
+	end
+
+	self.loadingStatus("readyToPlay")
+	self.assetsLoaded(1)
+	self.maxAssetsLoaded(1)
+
+	task.wait(1)
+
+	if self.loadingCanceled() then
+		return
 	end
 
 	self:finishLoading()

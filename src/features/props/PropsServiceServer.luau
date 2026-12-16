@@ -17,7 +17,7 @@ function PropsServiceServer.init(self: PropsServiceServer)
 
 	self.propsStorage = propsStorage
 
-	self:spawnProp("cube")
+	--self:spawnProp("cube")
 end
 
 function PropsServiceServer.spawnProp(self: PropsServiceServer, name: string, cframe: CFrame)

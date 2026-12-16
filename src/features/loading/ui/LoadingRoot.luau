@@ -14,26 +14,20 @@ local e = React.createElement
 local MAX_SEGMENTS_COUNT = 25
 
 return function()
-	local labelText, setLabelText = React.useState("Connecting to server...")
+	local labelText, setLabelText = React.useState("Connecting...")
 	local shown, setShown = React.useState(true)
 
 	local function updateLabelText()
-		local loadingStarted = LoadingServiceClient.loadingStarted()
-		local loadingFinished = LoadingServiceClient.loadingFinished()
 		local loadingCanceled = LoadingServiceClient.loadingCanceled()
 		local loadingStatus = LoadingServiceClient.loadingStatus()
 		local assetsLoaded = LoadingServiceClient.assetsLoaded()
 		local maxAssetsLoaded = LoadingServiceClient.maxAssetsLoaded()
 		local currentAssetPath = LoadingServiceClient.currentAssetPath()
 
-		if loadingFinished then
-			setLabelText("Assets downloaded!")
-		elseif loadingCanceled then
+		if loadingCanceled then
 			setLabelText("Disconnecting...")
-		elseif not loadingStarted then
-			setLabelText("Getting assets...")
-		elseif loadingStarted then
-			if loadingStatus == "soundLoading" then
+		else
+			if loadingStatus == "assetsLoading" then
 				if currentAssetPath then
 					setLabelText(
 						'Downloading: "' .. currentAssetPath .. '" (' .. assetsLoaded .. "/" .. maxAssetsLoaded .. ")"
@@ -41,6 +35,14 @@ return function()
 				else
 					setLabelText("Downloading... (" .. assetsLoaded .. "/" .. maxAssetsLoaded .. ")")
 				end
+			elseif loadingStatus == "assetsLoaded" then
+				setLabelText("Assets downloaded!")
+			elseif loadingStatus == "mapLoading" then
+				setLabelText("Downloading map...")
+			elseif loadingStatus == "mapLoaded" then
+				setLabelText("Map downloaded!")
+			elseif loadingStatus == "readyToPlay" then
+				setLabelText("Ready to play!")
 			end
 		end
 	end
@@ -88,6 +90,7 @@ return function()
 		local loadingStartedChangeDisconnect = Charm.subscribe(LoadingServiceClient.loadingStarted, update)
 		local loadingFinishedChangeDisconnect = Charm.subscribe(LoadingServiceClient.loadingFinished, update)
 		local loadingCanceledChangeDisconnect = Charm.subscribe(LoadingServiceClient.loadingCanceled, update)
+		local loadingStatusChangeDisconnect = Charm.subscribe(LoadingServiceClient.loadingStatus, update)
 		local currentAssetPathChangeDisconnect = Charm.subscribe(LoadingServiceClient.currentAssetPath, update)
 
 		updateLabelText()
@@ -98,6 +101,7 @@ return function()
 			loadingStartedChangeDisconnect()
 			loadingFinishedChangeDisconnect()
 			loadingCanceledChangeDisconnect()
+			loadingStatusChangeDisconnect()
 			currentAssetPathChangeDisconnect()
 		end
 	end, {})
@@ -111,12 +115,8 @@ return function()
 
 		loadingFinishedChangeDisconnect = Charm.subscribe(LoadingServiceClient.loadingFinished, function()
 			loadingFinishedChangeDisconnect()
-
-			task.delay(1, function()
-				setShown(false)
-
-				PlaySound({ SoundId = Assets.sound.player.drown })
-			end)
+			setShown(false)
+			PlaySound({ SoundId = Assets.sound.player.drown })
 		end)
 
 		return function()
