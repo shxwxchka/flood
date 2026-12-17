@@ -11,7 +11,7 @@ type DButtonProps = {
 	Size: UDim2?,
 	Text: string?,
 	TextXAlignment: Enum.TextXAlignment?,
-	TextYAlignment: Enum.TextXAlignment?,
+	TextYAlignment: Enum.TextYAlignment?,
 	ZIndex: number?,
 	MouseEnter: (() -> ())?,
 	MouseLeave: (() -> ())?,

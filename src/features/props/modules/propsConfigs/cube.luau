@@ -1,8 +1,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local assets = ReplicatedStorage:FindFirstChild("Assets") :: Folder
+local models = assets:FindFirstChild("Models") :: Folder
+local props = models:FindFirstChild("Props") :: Folder
+
 return {
 	name = "cube",
-	model = ReplicatedStorage.Assets.Models.Props.cube :: Model,
+	model = props:FindFirstChild("cube") :: Model,
 	physics = {
 		water = {
 			attachments = {

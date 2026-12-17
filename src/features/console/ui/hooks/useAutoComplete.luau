@@ -17,7 +17,7 @@ local function getAutoCompleteByInputBoxText(inputBoxText: string): ({ string },
 	local name = splittedFormattedText[1] or ""
 	local args = table.clone(splittedFormattedText)
 
-	if #args > 0 then
+	if args and #args > 0 then
 		table.remove(args, 1)
 	end
 
@@ -60,7 +60,7 @@ local function getAutoCompleteByInputBoxText(inputBoxText: string): ({ string },
 end
 
 return function(
-	suggestContainerRef: React.Ref<Frame>,
+	suggestContainerRef: React.Ref<Frame?>,
 	inputBoxText: string,
 	suggests: { string },
 	setSuggests: ({ string }) -> (),
@@ -89,12 +89,22 @@ return function(
 
 		local inputBeganConn = UserInputService.InputBegan:Connect(function(input)
 			if input.KeyCode == Enum.KeyCode.Up then
-				local currentIndex = table.find(suggests, selectedSuggest, 1) or 0
+				local currentIndex = 0
+
+				if selectedSuggest then
+					currentIndex = table.find(suggests, selectedSuggest, 1) or 0
+				end
+
 				local nextSuggest = suggests[currentIndex - 1] or suggests[#suggests]
 
 				setSelectedSuggest(nextSuggest)
 			elseif input.KeyCode == Enum.KeyCode.Down then
-				local currentIndex = table.find(suggests, selectedSuggest, 1) or 0
+				local currentIndex = 0
+
+				if selectedSuggest then
+					currentIndex = table.find(suggests, selectedSuggest, 1) or 0
+				end
+
 				local prevSuggest = suggests[currentIndex + 1] or suggests[1]
 
 				setSelectedSuggest(prevSuggest)
@@ -125,7 +135,11 @@ return function(
 			return
 		end
 
-		suggestContainerRef.current.Visible = #suggests > 0
+		local suggestContainer = suggestContainerRef.current
+
+		if suggestContainer then
+			suggestContainer.Visible = #suggests > 0
+		end
 
 		return function() end
 	end, { suggests })

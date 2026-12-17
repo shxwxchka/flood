@@ -1,6 +1,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local StateNode = require(ReplicatedStorage.Source.Features.State.Classes.StateNode)
+
 local StateService = {}
 
 function StateService.init(self: StateService)
@@ -11,64 +13,81 @@ function StateService.init(self: StateService)
 		state.Name = "State"
 		state.Parent = ReplicatedStorage
 	else
-		state = ReplicatedStorage:WaitForChild("State") :: Folder?
+		state = ReplicatedStorage:WaitForChild("State") :: Folder
 	end
 
-	if state then
-		self.state = state
+	self.state = state
+	self.nodes = {}
+end
+
+function StateService.addNode(self: StateService, nodeName: string, prevStateNode: StateNode?): StateNode
+	local stateNode = StateNode.new({
+		state = self.state,
+		name = nodeName,
+		prevStateNode = prevStateNode,
+	})
+
+	table.insert(self.nodes, stateNode)
+
+	return stateNode
+end
+
+function StateService.getNode(self: StateService, nodeName: string): StateNode?
+	for _, stateNode in self.nodes do
+		if stateNode.name == nodeName then
+			return stateNode
+		end
+	end
+
+	return nil
+end
+
+function StateService.setNodeParams(self: StateService, nodeName: string, newParams: { [string]: any })
+	local stateNode = self:getNode(nodeName)
+
+	if stateNode then
+		for newParamName, newParamValue in newParams do
+			stateNode.instance:SetAttribute(newParamName, newParamValue)
+		end
 	end
 end
 
-function StateService.addStateCategory(self: StateService, stateCategoryName: string)
-	local stateCategory = Instance.new("Configuration")
-	stateCategory.Name = stateCategoryName
-	stateCategory.Parent = self.state
+function StateService.getNodeParam(self: StateService, nodeName: string, paramName: string): any
+	local stateNode = self:getNode(nodeName)
+
+	if stateNode then
+		return stateNode.instance:GetAttribute(paramName) :: any
+	end
+
+	return nil
 end
 
-function StateService.setStateCategoryFlag(
+function StateService.nodeParamChanged(
 	self: StateService,
-	stateCategoryName: string,
-	flagName: string,
-	flagValue: string?
-)
-	local stateCategory = self.state:FindFirstChild(stateCategoryName) :: Configuration?
-
-	if stateCategory then
-		stateCategory:SetAttribute(flagName, flagValue)
-	end
-end
-
-function StateService.getStateCategoryFlag(self: StateService, stateCategoryName: string, flagName: string): string?
-	local stateCategory = self.state:FindFirstChild(stateCategoryName) :: Configuration?
-
-	if stateCategory then
-		return stateCategory:GetAttribute(flagName) :: string?
-	else
-		return nil
-	end
-end
-
-function StateService.stateCategoryFlagChanged(
-	self: StateService,
-	stateCategoryName: string,
-	flagName: string,
-	callback: (newFlagValue: string?) -> ()
+	nodeName: string,
+	paramName: string,
+	callback: (newNodeParamValue: any) -> ()
 ): (() -> ())?
-	local stateCategory = self.state:FindFirstChild(stateCategoryName) :: Configuration?
+	local stateNode = self:getNode(nodeName)
 
-	if stateCategory then
-		local connection = stateCategory:GetAttributeChangedSignal(flagName):Connect(function()
-			callback(stateCategory:GetAttribute(flagName) :: string?)
+	if stateNode then
+		local attributeChanged = stateNode.instance:GetAttributeChangedSignal(paramName):Connect(function()
+			callback(stateNode.instance:GetAttribute(paramName) :: any)
 		end)
 
 		return function()
-			connection:Disconnect()
+			attributeChanged:Disconnect()
 		end
-	else
-		return nil
 	end
+
+	return nil
 end
 
-type StateService = typeof(StateService) & { state: Folder }
+type StateNode = StateNode.StateNode
+
+type StateService = typeof(StateService) & {
+	state: Folder,
+	nodes: { StateNode },
+}
 
 return StateService :: StateService

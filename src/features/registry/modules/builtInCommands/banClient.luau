@@ -3,7 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RegistryServiceClient = require(ReplicatedStorage.Source.Features.Registry.RegistryServiceClient)
 
-local DEFAULT_DURATIONS = { -1, 60, 120, 180, 240, 300 }
+local DEFAULT_DURATIONS = { "-1", "60", "120", "180", "240", "300" }
 
 return function()
 	RegistryServiceClient:registerCommand({

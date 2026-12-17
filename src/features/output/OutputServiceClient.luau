@@ -12,7 +12,7 @@ function OutputServiceClient.init(self: OutputServiceClient)
 	self.cleared = Signal.new()
 end
 
-function OutputServiceClient.message(self: OutputServiceClient, message: string, messageType: string)
+function OutputServiceClient.message(self: OutputServiceClient, message: string, messageType: string?)
 	local filteredMessageType = FilterMessageType(messageType)
 
 	print(message)

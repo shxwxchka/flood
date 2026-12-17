@@ -3,31 +3,38 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local React = require(ReplicatedStorage.Packages.React)
 
 local function bindDragDetector(
-	windowRef: React.Ref<Frame>,
-	dragDetectorRef: React.Ref<DragDetector>,
+	windowRef: React.Ref<Frame?>,
+	dragDetectorRef: React.Ref<DragDetector?>,
 	dx: number,
 	dy: number,
 	minWidth: number,
 	minHeight: number
 )
-	local startInputPosition: Vector2?
-	local startAbsoluteSize: Vector2?
-	local startPosition: UDim2?
+	local window = windowRef.current
+	local dragDetector = dragDetectorRef.current
 
-	local function resetDragDetector()
-		startInputPosition = nil
-		startAbsoluteSize = nil
-		startPosition = nil
+	if not window or not dragDetector then
+		return
 	end
 
-	local dragStartConn = dragDetectorRef.current.DragStart:Connect(function(position: Vector2)
+	local startInputPosition = Vector2.zero
+	local startAbsoluteSize = Vector2.zero
+	local startPosition = UDim2.fromOffset(0, 0)
+
+	local function resetDragDetector()
+		startInputPosition = Vector2.zero
+		startAbsoluteSize = Vector2.zero
+		startPosition = UDim2.fromOffset(0, 0)
+	end
+
+	local dragStartConn = dragDetector.DragStart:Connect(function(position: Vector2)
 		startInputPosition = position
-		startAbsoluteSize = windowRef.current.AbsoluteSize
-		startPosition = windowRef.current.Position
+		startAbsoluteSize = window.AbsoluteSize
+		startPosition = window.Position
 	end)
 
-	local dragContinueConn = dragDetectorRef.current.DragContinue:Connect(function(position: Vector2)
-		local anchorPoint = windowRef.current.AnchorPoint
+	local dragContinueConn = dragDetector.DragContinue:Connect(function(position: Vector2)
+		local anchorPoint = window.AnchorPoint
 		local delta = position - startInputPosition
 
 		local newWidth = math.max(minWidth, startAbsoluteSize.X + delta.X * dx)
@@ -46,8 +53,8 @@ local function bindDragDetector(
 			elseif dy < 0 then -deltaHeight * (1 - anchorPoint.Y)
 			else 0
 
-		windowRef.current.Size = UDim2.fromOffset(newWidth, newHeight)
-		windowRef.current.Position = UDim2.new(
+		window.Size = UDim2.fromOffset(newWidth, newHeight)
+		window.Position = UDim2.new(
 			startPosition.X.Scale,
 			startPosition.X.Offset + offsetX,
 			startPosition.Y.Scale,
@@ -55,7 +62,7 @@ local function bindDragDetector(
 		)
 	end)
 
-	local dragEndConn = dragDetectorRef.current.DragEnd:Connect(resetDragDetector)
+	local dragEndConn = dragDetector.DragEnd:Connect(resetDragDetector)
 
 	return function()
 		resetDragDetector()

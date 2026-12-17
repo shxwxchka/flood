@@ -1,3 +1,4 @@
+--!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RegistryServiceUtils = require(script.Parent.RegistryServiceUtils)
@@ -13,8 +14,8 @@ local builtInConVars = ReplicatedStorage.Source.Features.Registry.Modules.BuiltI
 
 local RegistryServiceClient = {}
 
-type CommandCallback = (name: string, args: { string }?) -> ()
-type CommandAutoComplete = (name: string, args: { string }?) -> ({ string }, boolean)
+type CommandCallback = (name: string, args: { string }) -> ()
+type CommandAutoComplete = (name: string, args: { string }) -> ({ string }, boolean)
 
 type Command = {
 	name: string,
@@ -33,7 +34,7 @@ type RegisterConVarConfig = {
 	value: string?,
 }
 
-local function isCommandHasServerSide(serverCommandNames: { string }, name: string)
+local function isCommandHasServerSide(serverCommandNames: { string }, name: string): boolean
 	return table.find(serverCommandNames, name) and true or false
 end
 
@@ -69,7 +70,7 @@ function RegistryServiceClient.registerCommand(self: RegistryServiceClient, conf
 	}
 end
 
-function RegistryServiceClient.runCommand(self: RegistryServiceClient, name: string, args: { string }?)
+function RegistryServiceClient.runCommand(self: RegistryServiceClient, name: string, args: { string })
 	local targetCommand: Command?
 	local hasServerSide = isCommandHasServerSide(self.serverCommandsNames(), name)
 
@@ -99,16 +100,16 @@ function RegistryServiceClient.askRunCommandOnServer(self: RegistryServiceClient
 end
 
 function RegistryServiceClient.updateServerCommandsNames(self: RegistryServiceClient, serverCommandsNames: { string })
-	self.serverCommandNames(serverCommandsNames)
+	self.serverCommandsNames(serverCommandsNames)
 end
 
-function RegistryServiceClient.getServerCommandsNames(self: RegistryServiceClient)
+function RegistryServiceClient.getServerCommandsNames(self: RegistryServiceClient): { string }
 	return self.networker:fetch("getServerCommandsNames") :: { string }
 end
 
 function RegistryServiceClient.registerConVar(self: RegistryServiceClient, config: RegisterConVarConfig)
-	if not StateService:getStateCategoryFlag("ConVars", config.name) then
-		StateService:setStateCategoryFlag("ConVars", config.name, config.value or "")
+	if not StateService:getNodeParam("ConVars", config.name) then
+		StateService:getNodeParam("ConVars", config.name, config.value or "")
 	end
 
 	self:registerCommand({
@@ -117,21 +118,21 @@ function RegistryServiceClient.registerConVar(self: RegistryServiceClient, confi
 			local hasServerSide = isCommandHasServerSide(self.serverCommandsNames(), config.name)
 
 			if not hasServerSide then
-				self:setConVar(config.name, args[1] or "")
+				self:setConVar(config.name, (args and args[1]) or "")
 			end
 		end,
 		autoComplete = function(_, args)
-			return {}, #args <= 1
+			return {}, args and #args <= 1 or false
 		end,
 	})
 end
 
 function RegistryServiceClient.setConVar(_self: RegistryServiceClient, name: string, value: string?)
-	StateService:setStateCategoryFlag("ConVars", name, value)
+	StateService:setNodeParams("ConVars", { [name] = value })
 end
 
 function RegistryServiceClient.getConVar(_self: RegistryServiceClient, name: string): string?
-	return StateService:getStateCategoryFlag("ConVars", name)
+	return StateService:getNodeParam("ConVars", name)
 end
 
 function RegistryServiceClient.conVarChanged(
@@ -139,12 +140,12 @@ function RegistryServiceClient.conVarChanged(
 	name: string,
 	callback: (newValue: string?) -> ()
 )
-	return StateService:stateCategoryFlagChanged("ConVars", name, callback)
+	return StateService:nodeParamChanged("ConVars", name, callback)
 end
 
 type RegistryServiceClient = typeof(RegistryServiceClient) & {
 	networker: Networker.Client,
-	commands: { Command },
+	commands: { [string]: Command },
 	serverCommandsNames: Charm.Atom<{ string }>,
 }
 

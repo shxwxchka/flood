@@ -6,11 +6,13 @@ local MovementServiceClient = {}
 
 function MovementServiceClient.init(_self: MovementServiceClient) end
 
-function MovementServiceClient.createMovementController(_self: MovementServiceClient)
+function MovementServiceClient.createMovementController(_self: MovementServiceClient): MovementController
 	local movementController = MovementController.new()
 
 	return movementController
 end
+
+type MovementController = MovementController.MovementController
 
 type MovementServiceClient = typeof(MovementServiceClient)
 

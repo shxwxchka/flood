@@ -10,6 +10,9 @@
           "$className": "Folder",
           "Agents": {
             "$className": "Folder",
+            "AgentServiceClient": {
+              "$path": "src/features/agents/AgentServiceClient.luau"
+            },
             "Classes": {
               "$className": "Folder",
               "AgentClient": {
@@ -166,6 +169,9 @@
                 },
                 "killClient": {
                   "$path": "src/features/registry/modules/builtInCommands/killClient.luau"
+                },
+                "quitClient": {
+                  "$path": "src/features/registry/modules/builtInCommands/quitClient.luau"
                 }
               },
               "BuiltInConVars": {
@@ -190,6 +196,12 @@
           },
           "State": {
             "$className": "Folder",
+            "Classes": {
+              "$className": "Folder",
+              "StateNode": {
+                "$path": "src/features/state/classes/StateNode.luau"
+              }
+            },
             "StateService": {
               "$path": "src/features/state/StateService.luau"
             }
@@ -298,6 +310,9 @@
               },
               "killServer": {
                 "$path": "src/features/registry/modules/builtInCommands/killServer.luau"
+              },
+              "quitServer": {
+                "$path": "src/features/registry/modules/builtInCommands/quitServer.luau"
               }
             },
             "BuiltInConVars": {

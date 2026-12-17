@@ -23,13 +23,19 @@ function AgentServer.new(player: Player): AgentServer
 	setAgentAttribute(player, "Loaded", false)
 	setAgentAttribute(player, "Kicked", false)
 
-	Charm.subscribe(self.loaded, function(newValue)
+	Charm.subscribe(function()
+		return self.loaded()
+	end, function(newValue: boolean)
 		setAgentAttribute(player, "Loaded", newValue)
 	end)
 
-	Charm.subscribe(self.kicked, function(newValue)
+	Charm.subscribe(function()
+		return self.kicked()
+	end, function(newValue: boolean)
 		setAgentAttribute(player, "Kicked", newValue)
 	end)
+
+	player:SetAttribute("agentInitedOnServer", true)
 
 	return self
 end

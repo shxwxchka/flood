@@ -11,7 +11,7 @@ function OutputServiceServer.init(self: OutputServiceServer)
 	self.messageOut = Signal.new()
 end
 
-function OutputServiceServer.message(self: OutputServiceServer, message: string, messageType: string)
+function OutputServiceServer.message(self: OutputServiceServer, message: string, messageType: string?)
 	local filteredMessageType = FilterMessageType(messageType)
 
 	print(message)
@@ -23,12 +23,12 @@ function OutputServiceServer.messageOnClient(
 	self: OutputServiceServer,
 	player: Player,
 	message: string,
-	messageType: string
+	messageType: string?
 )
 	self.networker:fire(player, "message", message, messageType)
 end
 
-function OutputServiceServer.messageAllClients(self: OutputServiceServer, message: string, messageType: string)
+function OutputServiceServer.messageAllClients(self: OutputServiceServer, message: string, messageType: string?)
 	self.networker:fireAll("message", message, messageType)
 end
 

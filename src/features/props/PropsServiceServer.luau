@@ -16,15 +16,13 @@ function PropsServiceServer.init(self: PropsServiceServer)
 	propsStorage.Parent = Workspace
 
 	self.propsStorage = propsStorage
-
-	--self:spawnProp("cube")
 end
 
-function PropsServiceServer.spawnProp(self: PropsServiceServer, name: string, cframe: CFrame)
+function PropsServiceServer.spawnProp(self: PropsServiceServer, name: string, cframe: CFrame): Model?
 	local propConfig = PropsConfig[name]
 
 	if not propConfig then
-		return
+		return nil
 	end
 
 	local prop = Instance.new("Model")

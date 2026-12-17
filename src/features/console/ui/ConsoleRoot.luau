@@ -36,21 +36,21 @@ local MIN_HEIGHT = 200
 local BIND = Enum.KeyCode.Backquote
 
 return function()
-	local windowRef = React.useRef(nil :: Frame)
-	local inputBoxRef = React.useRef(nil :: TextBox)
-	local outputBoxRef = React.useRef(nil :: TextBox)
-	local outputBoxPaddingRef = React.useRef(nil :: UIPadding)
-	local suggestsContainerRef = React.useRef(nil :: Frame)
-	local moveDragDetectorRef = React.useRef(nil :: DragDetector)
-	local resizeGripDragDetector = React.useRef(nil :: DragDetector)
-	local topDragDetector = React.useRef(nil :: DragDetector)
-	local bottomDragDetector = React.useRef(nil :: DragDetector)
-	local leftDragDetector = React.useRef(nil :: DragDetector)
-	local rightDragDetector = React.useRef(nil :: DragDetector)
-	local leftTopDragDetector = React.useRef(nil :: DragDetector)
-	local rightTopDragDetector = React.useRef(nil :: DragDetector)
-	local leftBottomDragDetector = React.useRef(nil :: DragDetector)
-	local rightBottomDragDetector = React.useRef(nil :: DragDetector)
+	local windowRef = React.useRef(nil :: Frame?)
+	local inputBoxRef = React.useRef(nil :: TextBox?)
+	local outputBoxRef = React.useRef(nil :: TextBox?)
+	local outputBoxPaddingRef = React.useRef(nil :: UIPadding?)
+	local suggestsContainerRef = React.useRef(nil :: Frame?)
+	local moveDragDetectorRef = React.useRef(nil :: DragDetector?)
+	local resizeGripDragDetector = React.useRef(nil :: DragDetector?)
+	local topDragDetector = React.useRef(nil :: DragDetector?)
+	local bottomDragDetector = React.useRef(nil :: DragDetector?)
+	local leftDragDetector = React.useRef(nil :: DragDetector?)
+	local rightDragDetector = React.useRef(nil :: DragDetector?)
+	local leftTopDragDetector = React.useRef(nil :: DragDetector?)
+	local rightTopDragDetector = React.useRef(nil :: DragDetector?)
+	local leftBottomDragDetector = React.useRef(nil :: DragDetector?)
+	local rightBottomDragDetector = React.useRef(nil :: DragDetector?)
 
 	local inputBoxText, setInputBoxText = React.useState("")
 	local outputBoxText, setOutputBoxText = React.useState("")
@@ -64,10 +64,14 @@ return function()
 		if RunService:IsRunning() then
 			if selectedSuggest then
 				setInputBoxText(function()
-					if inputBoxText == "" or inputBoxText:match("%s$") then
-						return inputBoxText .. selectedSuggest .. (spaceAfterSubmit and " " or "")
+					if selectedSuggest then
+						if inputBoxText == "" or inputBoxText:match("%s$") then
+							return inputBoxText .. selectedSuggest .. (spaceAfterSubmit and " " or "")
+						else
+							return inputBoxText:gsub("%S+$", selectedSuggest) .. (spaceAfterSubmit and " " or "")
+						end
 					else
-						return inputBoxText:gsub("%S+$", selectedSuggest) .. (spaceAfterSubmit and " " or "")
+						return ""
 					end
 				end)
 			else
@@ -92,7 +96,11 @@ return function()
 			task.spawn(function()
 				task.wait()
 
-				inputBoxRef.current:CaptureFocus()
+				local inputBox = inputBoxRef.current
+
+				if inputBox then
+					inputBox:CaptureFocus()
+				end
 			end)
 		end
 	end
@@ -243,7 +251,7 @@ return function()
 						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 						LineJoinMode = Enum.LineJoinMode.Miter,
 					}),
-					DScrollPanel = e(DScrollPanel, {}, {
+					DScrollPanel = e(DScrollPanel, nil, {
 						OutputBox = e("TextBox", {
 							Size = UDim2.fromScale(1, 1),
 							BackgroundTransparency = 1,

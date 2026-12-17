@@ -13,7 +13,7 @@ local builtInConVars = ServerScriptService.Features.Registry.Modules.BuiltInConV
 
 local RegistryServiceServer = {}
 
-type CommandCallback = (player: Player?, name: string, args: { string }?) -> ()
+type CommandCallback = (player: Player?, name: string, args: { string }) -> ()
 
 type Command = {
 	name: string,
@@ -39,11 +39,13 @@ function RegistryServiceServer.init(self: RegistryServiceServer)
 	self.commands = {}
 	self.commandsNames = Charm.atom({})
 
-	Charm.subscribe(self.commandsNames, function()
+	Charm.subscribe(function()
+		return self.commandsNames()
+	end, function()
 		self:updateServerCommandsNames()
 	end)
 
-	StateService:addStateCategory("ConVars")
+	StateService:addNode("ConVars")
 
 	for _, builtInHook in builtInHooks:GetChildren() do
 		local BuiltInHook = require(builtInHook) :: () -> ()
@@ -77,7 +79,7 @@ function RegistryServiceServer.registerCommand(self: RegistryServiceServer, conf
 	self.commandsNames(newCommandsNames)
 end
 
-function RegistryServiceServer.runCommand(self: RegistryServiceServer, player: Player?, name: string, args: { string }?)
+function RegistryServiceServer.runCommand(self: RegistryServiceServer, player: Player?, name: string, args: { string })
 	for _, command in self.commands do
 		if command.name == name then
 			if Hook:run("runCommand", player, name, args) then
@@ -116,29 +118,33 @@ function RegistryServiceServer.updateServerCommandsNames(self: RegistryServiceSe
 	self.networker:fireAll("updateServerCommandsNames", self.commandsNames())
 end
 
-function RegistryServiceServer.getServerCommandsNames(self: RegistryServiceServer)
+function RegistryServiceServer.getServerCommandsNames(self: RegistryServiceServer): { string }
 	return self.commandsNames()
 end
 
 function RegistryServiceServer.registerConVar(self: RegistryServiceServer, config: RegisterConVarConfig)
-	StateService:setStateCategoryFlag("ConVars", config.name, config.value or "")
+	StateService:setNodeParams("ConVars", { [config.name] = config.value })
 
 	self:registerCommand({
 		name = config.name,
 		callback = function(_, _, args)
-			self:setConVar(config.name, args[1] or "")
+			self:setConVar(config.name, (args and args[1]) or nil)
 		end,
 	})
 end
 
 function RegistryServiceServer.setConVar(_self: RegistryServiceServer, name: string, value: string?)
-	StateService:setStateCategoryFlag("ConVars", name, value)
+	StateService:setNodeParams("ConVars", { [name] = value })
 
-	OutputServiceServer:messageAllClients('Changed server var "' .. name .. '" to ' .. value, "warn")
+	if value then
+		OutputServiceServer:messageAllClients('Setted server var "' .. name .. '" to ' .. value, "warn")
+	else
+		OutputServiceServer:messageAllClients('Removed server var "' .. name .. '"', "warn")
+	end
 end
 
 function RegistryServiceServer.getConVar(_self: RegistryServiceServer, name: string): string?
-	return StateService:getStateCategoryFlag("ConVars", name)
+	return StateService:getNodeParam("ConVars", name)
 end
 
 function RegistryServiceServer.conVarChanged(
@@ -146,11 +152,12 @@ function RegistryServiceServer.conVarChanged(
 	name: string,
 	callback: (newValue: string?) -> ()
 )
-	return StateService:stateCategoryFlagChanged("ConVars", name, callback)
+	return StateService:nodeParamChanged("ConVars", name, callback)
 end
 
 type RegistryServiceServer = typeof(RegistryServiceServer) & {
-	commands: { Command },
+	networker: Networker.Server,
+	commands: { [string]: Command },
 	commandsNames: Charm.Atom<{ string }>,
 }
 

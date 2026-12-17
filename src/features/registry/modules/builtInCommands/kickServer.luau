@@ -12,13 +12,17 @@ return function()
 			local targetPlayerName = args[1]
 
 			if not targetPlayerName then
-				OutputServiceServer:messageOnClient(player, "Usage: kick <player name> <reason>")
+				if player then
+					OutputServiceServer:messageOnClient(player, "Usage: kick <player name> <reason>")
+				end
 
 				return
 			end
 
 			local function playerNotFound()
-				OutputServiceServer:messageOnClient(player, 'Player "' .. targetPlayerName .. '" not found')
+				if player then
+					OutputServiceServer:messageOnClient(player, 'Player "' .. targetPlayerName .. '" not found')
+				end
 			end
 
 			local targetPlayer = Players:FindFirstChild(targetPlayerName) :: Player?
@@ -42,8 +46,12 @@ return function()
 
 			table.remove(words, 1)
 
-			for i, word in words do
-				reason = i == 1 and word or reason .. " " .. word
+			for _, word in words do
+				if not reason then
+					reason = word
+				else
+					reason = reason .. " " .. word
+				end
 			end
 
 			targetAgent:kick(reason)

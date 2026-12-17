@@ -2,20 +2,27 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local React = require(ReplicatedStorage.Packages.React)
 
-return function(windowRef: React.Ref<Frame>, moveDragDetectorRef: React.Ref<DragDetector>)
+return function(windowRef: React.Ref<Frame?>, moveDragDetectorRef: React.Ref<DragDetector?>)
 	React.useEffect(function()
-		local startInputPosition: Vector2?
-		local startPosition: UDim2?
+		local window = windowRef.current
+		local moveDragDetector = moveDragDetectorRef.current
 
-		local dragStartConn = moveDragDetectorRef.current.DragStart:Connect(function(position: Vector2)
+		if not window or not moveDragDetector then
+			return
+		end
+
+		local startInputPosition = Vector2.zero
+		local startPosition = UDim2.fromOffset(0, 0)
+
+		local dragStartConn = moveDragDetector.DragStart:Connect(function(position: any)
 			startInputPosition = position
-			startPosition = windowRef.current.Position
+			startPosition = window.Position
 		end)
 
-		local dragContinueConn = moveDragDetectorRef.current.DragContinue:Connect(function(position: Vector2)
+		local dragContinueConn = moveDragDetector.DragContinue:Connect(function(position: any)
 			local delta = position - startInputPosition
 
-			windowRef.current.Position = UDim2.new(
+			window.Position = UDim2.new(
 				startPosition.X.Scale,
 				startPosition.X.Offset + delta.X,
 				startPosition.Y.Scale,

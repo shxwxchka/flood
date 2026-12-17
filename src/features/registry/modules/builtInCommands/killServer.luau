@@ -7,6 +7,10 @@ return function()
 	RegistryServiceServer:registerCommand({
 		name = "kill",
 		callback = function(player)
+			if not player then
+				return
+			end
+
 			local character = player.Character
 
 			if not character then

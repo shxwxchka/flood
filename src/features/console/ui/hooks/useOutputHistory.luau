@@ -8,8 +8,8 @@ local OutputServiceClient = require(ReplicatedStorage.Source.Features.Output.Out
 
 return function(
 	setOutputBoxText: (string) -> (),
-	outputHistory: { { message: string, messageType: string? } },
-	setOutputHistory: ({ { message: string, messageType: string? } }) -> (),
+	outputHistory: { { message: string, messageType: string?, messageColor: Color3 } },
+	setOutputHistory: ({ { message: string, messageType: string?, messageColor: Color3 } }) -> (),
 	outputMessageColor: Color3,
 	warnMessageColor: Color3,
 	errorMessageColor: Color3
@@ -34,7 +34,7 @@ return function(
 				table.insert(newMessageHistory, {
 					message = message,
 					messageType = messageType,
-					color = color,
+					messageColor = color,
 				})
 
 				return newMessageHistory
@@ -55,7 +55,7 @@ return function(
 		local formattedLines = table.create(#outputHistory)
 
 		for index, messageTable in outputHistory do
-			formattedLines[index] = ColorizeText(EscapeText(messageTable.message), messageTable.color)
+			formattedLines[index] = ColorizeText(EscapeText(messageTable.message), messageTable.messageColor)
 		end
 
 		setOutputBoxText(table.concat(formattedLines, "\n"))
