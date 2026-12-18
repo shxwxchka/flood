@@ -60,5 +60,6 @@ return function()
 				ApplyToUniverse = true,
 			})
 		end,
+		flags = { admin = true },
 	})
 end

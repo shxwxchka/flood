@@ -14,22 +14,23 @@ local builtInConVars = ReplicatedStorage.Source.Features.Registry.Modules.BuiltI
 
 local RegistryServiceClient = {}
 
-type CommandCallback = (name: string, args: { string }) -> ()
-type CommandAutoComplete = (name: string, args: { string }) -> ({ string }, boolean)
+type ClientCommandArgs = RegistryServiceUtils.CommandArgs
+type ClientCommandCallback = (name: string, args: ClientCommandArgs) -> ()
+type ClientCommandAutoComplete = (name: string, args: ClientCommandArgs) -> (ClientCommandArgs, boolean)
 
-type Command = {
+type ClientCommand = {
 	name: string,
-	callback: CommandCallback,
-	autoComplete: CommandAutoComplete?,
+	callback: ClientCommandCallback,
+	autoComplete: ClientCommandAutoComplete?,
 }
 
-type RegisterCommandConfig = {
+type RegisterClientCommandConfig = {
 	name: string,
-	callback: CommandCallback,
-	autoComplete: CommandAutoComplete?,
+	callback: ClientCommandCallback,
+	autoComplete: ClientCommandAutoComplete?,
 }
 
-type RegisterConVarConfig = {
+type RegisterClientConVarConfig = {
 	name: string,
 	value: string?,
 }
@@ -62,7 +63,7 @@ function RegistryServiceClient.init(self: RegistryServiceClient)
 	end
 end
 
-function RegistryServiceClient.registerCommand(self: RegistryServiceClient, config: RegisterCommandConfig)
+function RegistryServiceClient.registerCommand(self: RegistryServiceClient, config: RegisterClientCommandConfig)
 	self.commands[config.name] = {
 		name = config.name,
 		callback = config.callback,
@@ -70,8 +71,8 @@ function RegistryServiceClient.registerCommand(self: RegistryServiceClient, conf
 	}
 end
 
-function RegistryServiceClient.runCommand(self: RegistryServiceClient, name: string, args: { string })
-	local targetCommand: Command?
+function RegistryServiceClient.runCommand(self: RegistryServiceClient, name: string, args: ClientCommandArgs)
+	local targetCommand: ClientCommand?
 	local hasServerSide = isCommandHasServerSide(self.serverCommandsNames(), name)
 
 	for _, command in self.commands do
@@ -95,7 +96,11 @@ function RegistryServiceClient.runCommand(self: RegistryServiceClient, name: str
 	end
 end
 
-function RegistryServiceClient.askRunCommandOnServer(self: RegistryServiceClient, name: string, args: { string }?)
+function RegistryServiceClient.askRunCommandOnServer(
+	self: RegistryServiceClient,
+	name: string,
+	args: ClientCommandArgs?
+)
 	self.networker:fire("askRunCommandOnServer", name, args)
 end
 
@@ -107,7 +112,7 @@ function RegistryServiceClient.getServerCommandsNames(self: RegistryServiceClien
 	return self.networker:fetch("getServerCommandsNames") :: { string }
 end
 
-function RegistryServiceClient.registerConVar(self: RegistryServiceClient, config: RegisterConVarConfig)
+function RegistryServiceClient.registerConVar(self: RegistryServiceClient, config: RegisterClientConVarConfig)
 	if not StateService:getNodeParam("ConVars", config.name) then
 		StateService:getNodeParam("ConVars", config.name, config.value or "")
 	end
@@ -145,7 +150,7 @@ end
 
 type RegistryServiceClient = typeof(RegistryServiceClient) & {
 	networker: Networker.Client,
-	commands: { [string]: Command },
+	commands: { [string]: ClientCommand },
 	serverCommandsNames: Charm.Atom<{ string }>,
 }
 

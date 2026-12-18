@@ -27,5 +27,6 @@ return function()
 
 			OutputServiceServer:messageOnClient(player, player.Name .. " killed!")
 		end,
+		flags = {},
 	})
 end

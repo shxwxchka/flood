@@ -56,5 +56,6 @@ return function()
 
 			targetAgent:kick(reason)
 		end,
+		flags = { admin = true, cheat = true },
 	})
 end

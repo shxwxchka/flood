@@ -8,6 +8,7 @@ local Fonts = require(ReplicatedStorage.Source.Core.UI.Fonts)
 local DButton = require(ReplicatedStorage.Source.Features.App.UI.Components.Vgui.DButton)
 local DImageButton = require(ReplicatedStorage.Source.Features.App.UI.Components.Vgui.DImageButton)
 local DScrollPanel = require(ReplicatedStorage.Source.Features.App.UI.Components.Vgui.DScrollPanel)
+local FormatInputBoxText = require(ReplicatedStorage.Source.Features.Console.Modules.FormatInputBoxText)
 local Suggest = require(ReplicatedStorage.Source.Features.Console.UI.Components.Suggest)
 local useAutoComplete = require(ReplicatedStorage.Source.Features.Console.UI.Hooks.useAutoComplete)
 local useMove = require(ReplicatedStorage.Source.Features.Console.UI.Hooks.useMove)
@@ -62,13 +63,15 @@ return function()
 
 	local function submit()
 		if RunService:IsRunning() then
+			local formattedText = FormatInputBoxText(inputBoxText)
+
 			if selectedSuggest then
 				setInputBoxText(function()
 					if selectedSuggest then
-						if inputBoxText == "" or inputBoxText:match("%s$") then
-							return inputBoxText .. selectedSuggest .. (spaceAfterSubmit and " " or "")
+						if formattedText == "" or formattedText:match("%s$") then
+							return formattedText .. selectedSuggest .. (spaceAfterSubmit and " " or "")
 						else
-							return inputBoxText:gsub("%S+$", selectedSuggest) .. (spaceAfterSubmit and " " or "")
+							return formattedText:gsub("%S+$", selectedSuggest) .. (spaceAfterSubmit and " " or "")
 						end
 					else
 						return ""
@@ -76,8 +79,6 @@ return function()
 				end)
 			else
 				OutputServiceClient:message("] " .. inputBoxText)
-
-				local formattedText = inputBoxText:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
 
 				if formattedText ~= "" then
 					local splittedFormattedText = string.split(formattedText, " ")

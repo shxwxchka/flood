@@ -58,6 +58,12 @@
           },
           "Console": {
             "$className": "Folder",
+            "Modules": {
+              "$className": "Folder",
+              "FormatInputBoxText": {
+                "$path": "src/features/console/modules/FormatInputBoxText.luau"
+              }
+            },
             "UI": {
               "$className": "Folder",
               "Components": {
@@ -182,8 +188,8 @@
               },
               "BuiltInHooks": {
                 "$className": "Folder",
-                "PermissionsClient": {
-                  "$path": "src/features/registry/modules/builtInHooks/PermissionsClient.luau"
+                "CommandsHookClient": {
+                  "$path": "src/features/registry/modules/builtInHooks/CommandsHookClient.luau"
                 }
               }
             },
@@ -323,8 +329,11 @@
             },
             "BuiltInHooks": {
               "$className": "Folder",
-              "PermissionsServer": {
-                "$path": "src/features/registry/modules/builtInHooks/PermissionsServer.luau"
+              "CommandsHookServer": {
+                "$path": "src/features/registry/modules/builtInHooks/CommandsHookServer.luau"
+              },
+              "ConVarsHookServer": {
+                "$path": "src/features/registry/modules/builtInHooks/ConVarsHookServer.luau"
               }
             }
           },

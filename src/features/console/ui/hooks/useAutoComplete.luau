@@ -3,6 +3,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local React = require(ReplicatedStorage.Packages.React)
+local FormatInputBoxText = require(ReplicatedStorage.Source.Features.Console.Modules.FormatInputBoxText)
 local RegistryServiceClient = require(ReplicatedStorage.Source.Features.Registry.RegistryServiceClient)
 
 local function isTypingCommandName(inputBoxText: string): boolean
@@ -11,7 +12,7 @@ end
 
 local function getAutoCompleteByInputBoxText(inputBoxText: string): ({ string }, boolean)
 	local hasSpaceAtEnd = inputBoxText:match("%s$") ~= nil
-	local formattedText = inputBoxText:gsub("^%s+", ""):gsub("%s+", " ")
+	local formattedText = FormatInputBoxText(inputBoxText)
 	local splittedFormattedText = formattedText == "" and {} or string.split(formattedText, " ")
 
 	local name = splittedFormattedText[1] or ""
