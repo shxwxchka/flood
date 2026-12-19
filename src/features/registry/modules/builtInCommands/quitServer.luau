@@ -1,6 +1,6 @@
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local AgentServiceServer = require(ServerScriptService.Features.Agents.AgentServiceServer)
+local PlayerServiceServer = require(ServerScriptService.Features.Players.PlayerServiceServer)
 local RegistryServiceServer = require(ServerScriptService.Features.Registry.RegistryServiceServer)
 
 return function()
@@ -11,11 +11,7 @@ return function()
 				return
 			end
 
-			local agent = AgentServiceServer:getAgentFromPlayer(player)
-
-			if agent then
-				agent:destroy()
-			end
+            PlayerServiceServer:disconnect(player)
 		end,
 	})
 end

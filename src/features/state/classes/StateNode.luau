@@ -1,4 +1,19 @@
 local StateNode = {}
+StateNode.__index = StateNode
+
+type StateNodeConfig = {
+	state: Folder,
+	name: string,
+	prevStateNode: StateNode?,
+}
+
+export type StateNode = typeof(setmetatable(
+	{} :: {
+		name: string,
+		instance: Configuration,
+	},
+	StateNode
+))
 
 function StateNode.new(config: StateNodeConfig): StateNode
 	local self = setmetatable({
@@ -18,19 +33,5 @@ function StateNode.new(config: StateNodeConfig): StateNode
 
 	return self
 end
-
-type StateNodeConfig = {
-	state: Folder,
-	name: string,
-	prevStateNode: StateNode?,
-}
-
-export type StateNode = typeof(setmetatable(
-	{} :: {
-		name: string,
-		instance: Configuration,
-	},
-	StateNode
-))
 
 return StateNode

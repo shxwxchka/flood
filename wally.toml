@@ -6,6 +6,7 @@ realm = "shared"
 
 [dependencies]
 Charm = "littensy/charm@0.10.0"
+DataService = "leifstout/dataservice@0.4.0"
 DataServiceTyped = "leifstout/dataservicetyped@1.1.0"
 Janitor = "howmanysmall/janitor@1.17.0"
 Networker = "leifstout/networker@0.3.0"

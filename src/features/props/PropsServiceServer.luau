@@ -11,11 +11,11 @@ local PropsServiceServer = {}
 function PropsServiceServer.init(self: PropsServiceServer)
 	self.props = {}
 
-	local propsStorage = Instance.new("Folder")
-	propsStorage.Name = "PropsStorage"
-	propsStorage.Parent = Workspace
+	local propsContainer = Instance.new("Folder")
+	propsContainer.Name = "Props"
+	propsContainer.Parent = Workspace
 
-	self.propsStorage = propsStorage
+	self.propsContainer = propsContainer
 end
 
 function PropsServiceServer.spawnProp(self: PropsServiceServer, name: string, cframe: CFrame): Model?
@@ -42,7 +42,7 @@ function PropsServiceServer.spawnProp(self: PropsServiceServer, name: string, cf
 	model.Name = "Model"
 	prop.Name = name
 	model.Parent = prop
-	prop.Parent = self.propsStorage
+	prop.Parent = self.propsContainer
 
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -57,7 +57,7 @@ end
 
 type PropsServiceServer = typeof(PropsServiceServer) & {
 	props: { Model },
-	propsStorage: Folder,
+	propsContainer: Folder,
 }
 
 return PropsServiceServer :: PropsServiceServer

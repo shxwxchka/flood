@@ -1,8 +1,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local AgentServiceServer = require(ServerScriptService.Features.Agents.AgentServiceServer)
 local OutputServiceServer = require(ServerScriptService.Features.Output.OutputServiceServer)
+local PlayerServiceServer = require(ServerScriptService.Features.Players.PlayerServiceServer)
 local Networker = require(ReplicatedStorage.Packages.Networker)
 
 local LoadingServiceServer = {}
@@ -15,19 +15,11 @@ function LoadingServiceServer.init(self: LoadingServiceServer)
 end
 
 function LoadingServiceServer.finished(_self: LoadingServiceServer, player: Player)
-	local agent = AgentServiceServer:getAgentFromPlayer(player)
-
-	if agent then
-		agent.loaded(true)
-
-		OutputServiceServer:messageAllClients(player.Name .. " client loaded")
-	end
+	OutputServiceServer:messageAllClients(player.Name .. " client loaded")
 end
 
 function LoadingServiceServer.canceled(_self: LoadingServiceServer, player: Player)
-	local agent = AgentServiceServer:getAgentFromPlayer(player)
-
-	agent:destroy()
+	PlayerServiceServer:disconnect(player)
 end
 
 type LoadingServiceServer = typeof(LoadingServiceServer) & {

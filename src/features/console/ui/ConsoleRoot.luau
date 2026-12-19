@@ -63,15 +63,13 @@ return function()
 
 	local function submit()
 		if RunService:IsRunning() then
-			local formattedText = FormatInputBoxText(inputBoxText)
-
 			if selectedSuggest then
 				setInputBoxText(function()
 					if selectedSuggest then
-						if formattedText == "" or formattedText:match("%s$") then
-							return formattedText .. selectedSuggest .. (spaceAfterSubmit and " " or "")
+						if inputBoxText == "" or inputBoxText:match("%s$") then
+							return inputBoxText .. selectedSuggest .. (spaceAfterSubmit and " " or "")
 						else
-							return formattedText:gsub("%S+$", selectedSuggest) .. (spaceAfterSubmit and " " or "")
+							return inputBoxText:gsub("%S+$", selectedSuggest) .. (spaceAfterSubmit and " " or "")
 						end
 					else
 						return ""
@@ -79,6 +77,8 @@ return function()
 				end)
 			else
 				OutputServiceClient:message("] " .. inputBoxText)
+
+				local formattedText = FormatInputBoxText(inputBoxText)
 
 				if formattedText ~= "" then
 					local splittedFormattedText = string.split(formattedText, " ")

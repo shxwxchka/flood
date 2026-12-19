@@ -8,18 +8,6 @@
         "$className": "Folder",
         "Features": {
           "$className": "Folder",
-          "Agents": {
-            "$className": "Folder",
-            "AgentServiceClient": {
-              "$path": "src/features/agents/AgentServiceClient.luau"
-            },
-            "Classes": {
-              "$className": "Folder",
-              "AgentClient": {
-                "$path": "src/features/agents/classes/AgentClient.luau"
-              }
-            }
-          },
           "App": {
             "$className": "Folder",
             "UI": {
@@ -54,6 +42,12 @@
             "$className": "Folder",
             "CameraServiceClient": {
               "$path": "src/features/camera/CameraServiceClient.luau"
+            },
+            "Classes": {
+              "$className": "Folder",
+              "CameraControllerClient": {
+                "$path": "src/features/camera/classes/CameraControllerClient.luau"
+              }
             }
           },
           "Console": {
@@ -117,12 +111,15 @@
             "$className": "Folder",
             "Classes": {
               "$className": "Folder",
-              "MovementController": {
-                "$path": "src/features/movement/classes/MovementController.luau"
+              "MovementControllerClient": {
+                "$path": "src/features/movement/classes/MovementControllerClient.luau"
               }
             },
             "MovementServiceClient": {
               "$path": "src/features/movement/MovementServiceClient.luau"
+            },
+            "MovementServiceUtils": {
+              "$path": "src/features/movement/MovementServiceUtils.luau"
             }
           },
           "Output": {
@@ -269,18 +266,6 @@
     "ServerScriptService": {
       "Features": {
         "$className": "Folder",
-        "Agents": {
-          "$className": "Folder",
-          "AgentServiceServer": {
-            "$path": "src/features/agents/AgentServiceServer.luau"
-          },
-          "Classes": {
-            "$className": "Folder",
-            "AgentServer": {
-              "$path": "src/features/agents/classes/AgentServer.luau"
-            }
-          }
-        },
         "Loading": {
           "$className": "Folder",
           "LoadingServiceServer": {
@@ -291,6 +276,12 @@
           "$className": "Folder",
           "OutputServiceServer": {
             "$path": "src/features/output/OutputServiceServer.luau"
+          }
+        },
+        "Players": {
+          "$className": "Folder",
+          "PlayerServiceServer": {
+            "$path": "src/features/players/PlayerServiceServer.luau"
           }
         },
         "Props": {

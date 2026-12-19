@@ -1,8 +1,8 @@
 local Players = game:GetService("Players")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local AgentServiceServer = require(ServerScriptService.Features.Agents.AgentServiceServer)
 local OutputServiceServer = require(ServerScriptService.Features.Output.OutputServiceServer)
+local PlayerServiceServer = require(ServerScriptService.Features.Players.PlayerServiceServer)
 local RegistryServiceServer = require(ServerScriptService.Features.Registry.RegistryServiceServer)
 
 return function()
@@ -19,24 +19,12 @@ return function()
 				return
 			end
 
-			local function playerNotFound()
-				if player then
-					OutputServiceServer:messageOnClient(player, 'Player "' .. targetPlayerName .. '" not found')
-				end
-			end
-
 			local targetPlayer = Players:FindFirstChild(targetPlayerName) :: Player?
 
 			if not targetPlayer then
-				playerNotFound()
-
-				return
-			end
-
-			local targetAgent = AgentServiceServer:getAgentFromPlayer(targetPlayer)
-
-			if not targetAgent then
-				playerNotFound()
+				if player then
+					OutputServiceServer:messageOnClient(player, 'Player "' .. targetPlayerName .. '" not found')
+				end
 
 				return
 			end
@@ -54,7 +42,7 @@ return function()
 				end
 			end
 
-			targetAgent:kick(reason)
+			PlayerServiceServer:kick(targetPlayer, reason)
 		end,
 		flags = { admin = true, cheat = true },
 	})
