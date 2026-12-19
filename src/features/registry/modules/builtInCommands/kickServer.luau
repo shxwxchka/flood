@@ -44,6 +44,6 @@ return function()
 
 			PlayerServiceServer:kick(targetPlayer, reason)
 		end,
-		flags = { admin = true, cheat = true },
+		flags = { admin = true },
 	})
 end

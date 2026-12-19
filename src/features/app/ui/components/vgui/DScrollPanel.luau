@@ -3,7 +3,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local React = require(ReplicatedStorage.Packages.React)
 local IsMouseEntered = require(ReplicatedStorage.Source.Core.UI.IsMouseEntered)
-local IsVisible = require(ReplicatedStorage.Source.Core.UI.IsVisible)
+local IsAbsoluteVisible = require(ReplicatedStorage.Source.Core.UI.IsAbsoluteVisible)
 local Assets = require(ReplicatedStorage.Source.Game.Assets)
 
 local e = React.createElement
@@ -166,7 +166,7 @@ return function(props: DScrollPanelProps)
 		local inputChangedConn = UserInputService.InputChanged:Connect(function(input)
 			if
 				input.UserInputType == Enum.UserInputType.MouseWheel
-				and IsVisible(hitboxRef.current)
+				and IsAbsoluteVisible(hitboxRef.current)
 				and IsMouseEntered(hitboxRef.current)
 			then
 				scrollRef.current.CanvasPosition += Vector2.new(0, -input.Position.Z * 64)

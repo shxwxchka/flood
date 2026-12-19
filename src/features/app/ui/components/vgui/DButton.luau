@@ -2,6 +2,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local React = require(ReplicatedStorage.Packages.React)
 local Fonts = require(ReplicatedStorage.Source.Core.UI.Fonts)
+local useMouseUnlocker = require(ReplicatedStorage.Source.Core.UI.Hooks.useMouseUnlocker)
 
 local e = React.createElement
 
@@ -37,8 +38,12 @@ local COLORS = {
 }
 
 return function(props: DButtonProps)
+	local ref = React.useRef(nil :: TextButton?)
+
 	local backgroundColor3, setBackgroundColor3 = React.useState(COLORS.BACKGROUND_IDLE)
 	local textColor3, setTextColor3 = React.useState(COLORS.TEXT_IDLE)
+
+	useMouseUnlocker(ref)
 
 	return e("TextButton", {
 		AnchorPoint = props.AnchorPoint,
@@ -54,6 +59,7 @@ return function(props: DButtonProps)
 		BorderSizePixel = 0,
 		AutoButtonColor = false,
 		ZIndex = props.ZIndex,
+		ref = ref,
 		[React.Event.MouseEnter] = function()
 			setBackgroundColor3(COLORS.BACKGROUND_HOVERED)
 			setTextColor3(COLORS.TEXT_HOVERED)

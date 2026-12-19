@@ -220,8 +220,17 @@
           },
           "UI": {
             "$className": "Folder",
+            "AbsoluteVisibleChanged": {
+              "$path": "src/core/ui/AbsoluteVisibleChanged.luau"
+            },
             "ColorizeText": {
               "$path": "src/core/ui/ColorizeText.luau"
+            },
+            "Components": {
+              "$className": "Folder",
+              "MouseUnlocker": {
+                "$path": "src/core/ui/components/MouseUnlocker.luau"
+              }
             },
             "EscapeText": {
               "$path": "src/core/ui/EscapeText.luau"
@@ -229,11 +238,20 @@
             "Fonts": {
               "$path": "src/core/ui/Fonts.luau"
             },
+            "Hooks": {
+              "$className": "Folder",
+              "useMouseUnlockAtom": {
+                "$path": "src/core/ui/hooks/useMouseUnlockAtom.luau"
+              },
+              "useMouseUnlocker": {
+                "$path": "src/core/ui/hooks/useMouseUnlocker.luau"
+              }
+            },
+            "IsAbsoluteVisible": {
+              "$path": "src/core/ui/IsAbsoluteVisible.luau"
+            },
             "IsMouseEntered": {
               "$path": "src/core/ui/IsMouseEntered.luau"
-            },
-            "IsVisible": {
-              "$path": "src/core/ui/IsVisible.luau"
             }
           },
           "Util": {

@@ -55,6 +55,18 @@ function CameraServiceClient.createCameraController(
 	return cameraController
 end
 
+function CameraServiceClient.lockCamera(self: CameraServiceClient)
+	for _, cameraController in self.cameraControllers do
+		cameraController:lock()
+	end
+end
+
+function CameraServiceClient.unlockCamera(self: CameraServiceClient)
+	for _, cameraController in self.cameraControllers do
+		cameraController:unlock()
+	end
+end
+
 type CameraControllerClient = CameraControllerClient.CameraControllerClient
 type MovementControllerClient = MovementControllerClient.MovementControllerClient
 

@@ -6,63 +6,32 @@ local Janitor = require(ReplicatedStorage.Packages.Janitor)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local MovementServiceUtils = require(ReplicatedStorage.Source.Features.Movement.MovementServiceUtils)
 
-local WALKABLE_NORMAL_Y = 0.7
-local REFERENCE_TICK_RATE = 60
-local WATER_JUMP_DURATION_MS = 2000
-local WATER_JUMP_MAX_MS = 10000
-
 local GRAVITY = 600
 local FRICTION = 8
-local STOP_SPEED = 10
 local ACCELERATE = 10
 local AIR_ACCELERATE = 10
 local AIR_SPEED_CAP = 30
 local MAX_VELOCITY = 3500
-local BOUNCE = 0
 local WALK_SPEED = 200
 local JUMP_POWER = 200
-local STEP_SIZE = 18
-local EYE_HEIGHT = 64
-local GROUND_SURFACE_FRICTION = 1
 
 local HULL_SIZE = Vector3.new(2.18, 4.9, 2.18)
 local HULL_POSITION = Vector3.zero
 
 local ENABLE_BUNNY_HOPPING = true
 local AUTO_BUNNY_HOPPING = true
-local LAND_SLOW = false
-
-local TICK_RATE = 200 / 3
-local SUBSTEPS = 0
-local MAX_TICKS_PER_FRAME = 8
-
-local TICK_INTERVAL = 1 / math.max(TICK_RATE, 1)
-local SUBSTEP_COUNT = if SUBSTEPS >= 1
-	then math.min(math.floor(SUBSTEPS), 8)
-	else math.clamp(math.round(REFERENCE_TICK_RATE * TICK_INTERVAL), 1, 8)
-local SUBSTEP_DT = TICK_INTERVAL / SUBSTEP_COUNT
 
 local CONFIG = {
-	substepDt = SUBSTEP_DT,
-	walkableNormalY = WALKABLE_NORMAL_Y,
-	waterJumpDurationMs = WATER_JUMP_DURATION_MS,
-	waterJumpMaxMs = WATER_JUMP_MAX_MS,
 	friction = FRICTION,
 	accelerate = ACCELERATE,
 	airAccelerate = AIR_ACCELERATE,
-	bounce = BOUNCE,
-	groundSurfaceFriction = GROUND_SURFACE_FRICTION,
 	enableBunnyHopping = ENABLE_BUNNY_HOPPING,
 	autoBunnyHopping = AUTO_BUNNY_HOPPING,
-	landSlow = LAND_SLOW,
 	gravityStuds = MovementServiceUtils:toStuds(GRAVITY),
-	stopSpeedStuds = MovementServiceUtils:toStuds(STOP_SPEED),
 	maxVelocityStuds = MovementServiceUtils:toStuds(MAX_VELOCITY),
 	walkSpeedStuds = MovementServiceUtils:toStuds(WALK_SPEED),
 	jumpPowerStuds = MovementServiceUtils:toStuds(JUMP_POWER),
-	stepStuds = MovementServiceUtils:toStuds(STEP_SIZE),
-	eyeStuds = MovementServiceUtils:toStuds(EYE_HEIGHT),
-	airSpeedCapStuds = MovementServiceUtils:toStuds(AIR_SPEED_CAP) * math.sqrt(SUBSTEP_DT * REFERENCE_TICK_RATE),
+	airSpeedCapStuds = MovementServiceUtils:toStuds(AIR_SPEED_CAP),
 	groundProbeDepth = MovementServiceUtils:toStuds(2),
 	minMoveSpeed = MovementServiceUtils:toStuds(1),
 	minFrictionSpeed = MovementServiceUtils:toStuds(0.1),
@@ -176,9 +145,6 @@ function MovementControllerClient.update(self: MovementControllerClient, deltaTi
 		self.overlapParams,
 		self.fitProbe,
 		self.waterParts,
-		TICK_INTERVAL,
-		MAX_TICKS_PER_FRAME,
-		SUBSTEP_COUNT,
 		self.jumpPressedSinceTick,
 		self.tickAccumulator,
 		CONFIG

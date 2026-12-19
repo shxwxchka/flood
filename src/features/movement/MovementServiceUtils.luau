@@ -12,7 +12,7 @@ type TraceResult = {
 }
 
 export type MoveState = {
-	origin: Vector3,
+	position: Vector3,
 	prevOrigin: Vector3,
 	velocity: Vector3,
 	yaw: number,
@@ -48,6 +48,22 @@ local CLEARANCE_PROBE_LENGTH = TRACE_BACKOFF + DIST_EPSILON / 0.2
 local CLEARANCE_DIRECTIONS = { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis }
 local MIN_WATER_JUMP_TIME = 0
 local TERRAIN_VOXEL_SIZE = 4
+local WALKABLE_NORMAL_Y = 0.7
+local WATER_JUMP_DURATION_MS = 2000
+local WATER_JUMP_MAX_MS = 10000
+local STOP_SPEED_STUDS = 10 * UNITS_TO_STUDS
+local BOUNCE = 0
+local STEP_STUDS = 18 * UNITS_TO_STUDS
+local EYE_STUDS = 64 * UNITS_TO_STUDS
+local GROUND_SURFACE_FRICTION = 1
+local LAND_SLOW = false
+local REFERENCE_TICK_RATE = 60
+local TICK_RATE = 200 / 3
+local MAX_TICKS_PER_FRAME = 8
+local TICK_INTERVAL = 1 / math.max(TICK_RATE, 1)
+local SUBSTEP_COUNT = math.clamp(math.round(REFERENCE_TICK_RATE * TICK_INTERVAL), 1, 8)
+local SUBSTEP_DT = TICK_INTERVAL / SUBSTEP_COUNT
+local AIR_SPEED_CAP_SCALE = math.sqrt(SUBSTEP_DT * REFERENCE_TICK_RATE)
 
 local MovementServiceUtils = {}
 
@@ -134,14 +150,14 @@ function MovementServiceUtils.isNaNVector(_self: MovementServiceUtils, vector: V
 	return vector.X ~= vector.X or vector.Y ~= vector.Y or vector.Z ~= vector.Z
 end
 
-function MovementServiceUtils.hullCenter(_self: MovementServiceUtils, origin: Vector3, height: number): CFrame
-	return CFrame.new(origin + Vector3.new(0, height / 2, 0))
+function MovementServiceUtils.hullCenter(_self: MovementServiceUtils, position: Vector3, height: number): CFrame
+	return CFrame.new(position + Vector3.new(0, height / 2, 0))
 end
 
 function MovementServiceUtils.createHull(_self: MovementServiceUtils, position: Vector3, size: Vector3): Part
 	local hull = Instance.new("Part")
 	hull.Name = "Hull"
-	hull.Anchored = false
+	hull.Anchored = true
 	hull.CanCollide = true
 	hull.CanQuery = false
 	hull.CanTouch = true
@@ -158,8 +174,8 @@ function MovementServiceUtils.createHull(_self: MovementServiceUtils, position: 
 	return hull
 end
 
-function MovementServiceUtils.placeHull(self: MovementServiceUtils, hull: Part, origin: Vector3, velocity: Vector3)
-	hull.CFrame = self:hullCenter(origin, hull.Size.Y)
+function MovementServiceUtils.placeHull(self: MovementServiceUtils, hull: Part, position: Vector3, velocity: Vector3)
+	hull.CFrame = self:hullCenter(position, hull.Size.Y)
 	hull.AssemblyLinearVelocity = velocity
 	hull.AssemblyAngularVelocity = Vector3.zero
 end
@@ -171,20 +187,21 @@ function MovementServiceUtils.createFitProbe(_self: MovementServiceUtils, size: 
 	fitProbe.CanQuery = false
 	fitProbe.CanTouch = false
 	fitProbe.Size = size
+
 	return fitProbe
 end
 
-function MovementServiceUtils.newMoveState(_self: MovementServiceUtils, origin: Vector3, yaw: number): MoveState
+function MovementServiceUtils.newMoveState(_self: MovementServiceUtils, position: Vector3, yaw: number): MoveState
 	return {
-		origin = origin,
-		prevOrigin = origin,
+		position = position,
+		prevOrigin = position,
 		velocity = Vector3.zero,
 		yaw = yaw,
 		pitch = 0,
 		prevYaw = yaw,
 		onGround = false,
 		groundPart = nil,
-		groundContactY = origin.Y,
+		groundContactY = position.Y,
 		surfaceFriction = 1,
 		waterLevel = 0,
 		waterJumpTime = MIN_WATER_JUMP_TIME,
@@ -207,9 +224,11 @@ function MovementServiceUtils.traceHull(
 ): TraceResult
 	local delta = to - from
 	local distance = delta.Magnitude
+
 	if distance < 1e-6 then
 		return { fraction = 1, normal = Vector3.zero, position = from, instance = nil, endPos = from }
 	end
+
 	local direction = delta / distance
 	local hit = Workspace:Blockcast(
 		self:hullCenter(from - direction * TRACE_BACKOFF, height),
@@ -217,18 +236,23 @@ function MovementServiceUtils.traceHull(
 		direction * (distance + TRACE_BACKOFF + 0.2),
 		traceParams
 	)
+
 	if not hit then
 		return { fraction = 1, normal = Vector3.zero, position = to, instance = nil, endPos = to }
 	end
+
 	local travelled = hit.Distance - TRACE_BACKOFF
 	local approachCosine = -direction:Dot(hit.Normal)
 	local safeDistance = if approachCosine > 1e-4
 		then travelled - DIST_EPSILON / approachCosine
 		else travelled - DIST_EPSILON
+
 	if distance <= safeDistance then
 		return { fraction = 1, normal = Vector3.zero, position = to, instance = nil, endPos = to }
 	end
+
 	safeDistance = math.max(safeDistance, 0)
+
 	return {
 		fraction = safeDistance / distance,
 		endPos = from + direction * safeDistance,
@@ -240,32 +264,39 @@ end
 
 function MovementServiceUtils.resolveClearance(
 	self: MovementServiceUtils,
-	origin: Vector3,
+	position: Vector3,
 	hullSize: Vector3,
 	traceParams: RaycastParams
 ): Vector3
 	local pushes: { { normal: Vector3, depth: number } } = {}
+
 	for _, direction in CLEARANCE_DIRECTIONS do
 		local hit = Workspace:Blockcast(
-			self:hullCenter(origin - direction * TRACE_BACKOFF, hullSize.Y),
+			self:hullCenter(position - direction * TRACE_BACKOFF, hullSize.Y),
 			hullSize,
 			direction * CLEARANCE_PROBE_LENGTH,
 			traceParams
 		)
+
 		if hit then
 			local normal = hit.Normal
 			local facing = -direction:Dot(normal)
+
 			if facing > 0.2 then
 				local depth = DIST_EPSILON - (hit.Distance - TRACE_BACKOFF) * facing
+
 				if depth > 0 then
 					local merged = false
+
 					for _, push in pushes do
 						if push.normal:Dot(normal) > 0.999 then
 							push.depth = math.max(push.depth, depth)
 							merged = true
+
 							break
 						end
 					end
+
 					if not merged then
 						table.insert(pushes, { normal = normal, depth = depth })
 					end
@@ -273,44 +304,55 @@ function MovementServiceUtils.resolveClearance(
 			end
 		end
 	end
+
 	local offset = Vector3.zero
+
 	for _, push in pushes do
 		local flatNormal = self:withoutVertical(push.normal)
 		local flatLength = flatNormal.Magnitude
+
 		offset += flatNormal / flatLength * (push.depth / flatLength)
 	end
+
 	if offset.Magnitude < 1e-6 then
-		return origin
+		return position
 	end
-	local target = origin + offset
-	local trace = self:traceHull(origin, target, hullSize.X, hullSize.Y, traceParams)
+
+	local target = position + offset
+	local trace = self:traceHull(position, target, hullSize.X, hullSize.Y, traceParams)
+
 	if trace.fraction < 1 then
 		local remaining = target - trace.endPos
 		local slide = remaining - trace.normal * remaining:Dot(trace.normal)
+
 		if slide.Magnitude > 1e-6 then
 			return self:traceHull(trace.endPos, trace.endPos + slide, hullSize.X, hullSize.Y, traceParams).endPos
 		end
 	end
+
 	return trace.endPos
 end
 
 function MovementServiceUtils.hullFits(
 	self: MovementServiceUtils,
-	origin: Vector3,
+	position: Vector3,
 	fitProbe: Part,
 	overlapParams: OverlapParams
 ): boolean
-	fitProbe.CFrame = self:hullCenter(origin, fitProbe.Size.Y)
+	fitProbe.CFrame = self:hullCenter(position, fitProbe.Size.Y)
+
 	return #Workspace:GetPartsInPart(fitProbe, overlapParams) == 0
 end
 
 function MovementServiceUtils.movablePart(_self: MovementServiceUtils, instance: Instance?): BasePart?
 	if instance and instance:IsA("BasePart") and not instance.Anchored then
 		local assemblyRoot = instance.AssemblyRootPart
+
 		if assemblyRoot == nil or not assemblyRoot.Anchored then
 			return instance
 		end
 	end
+
 	return nil
 end
 
@@ -321,10 +363,13 @@ function MovementServiceUtils.recordTouch(
 	velocity: Vector3
 )
 	local part = self:movablePart(trace.instance)
+
 	if part then
 		local approachSpeed = -velocity:Dot(trace.normal)
+
 		if approachSpeed > 0 then
 			local existing = touchedParts[part]
+
 			if existing == nil or existing.approachSpeed < approachSpeed then
 				touchedParts[part] = { normal = trace.normal, position = trace.position, approachSpeed = approachSpeed }
 			end
@@ -341,10 +386,12 @@ function MovementServiceUtils.pushTouchedParts(
 		if part.Parent ~= nil and self:movablePart(part) then
 			local partMass = part.AssemblyMass
 			local totalMass = hullMass + partMass
+
 			if totalMass > 0 then
 				local pushDirection = -contact.normal
 				local partSpeed = part:GetVelocityAtPosition(contact.position):Dot(pushDirection)
 				local sharedSpeed = (hullMass * contact.approachSpeed + partMass * partSpeed) / totalMass
+
 				if sharedSpeed > partSpeed then
 					part:ApplyImpulseAtPosition(
 						pushDirection * (partMass * (sharedSpeed - partSpeed)),
@@ -354,13 +401,14 @@ function MovementServiceUtils.pushTouchedParts(
 			end
 		end
 	end
+
 	table.clear(touchedParts)
 end
 
 function MovementServiceUtils.applyStandingWeight(
 	self: MovementServiceUtils,
 	move: {
-		origin: Vector3,
+		position: Vector3,
 		onGround: boolean,
 		groundPart: BasePart?,
 		groundContactY: number,
@@ -369,11 +417,14 @@ function MovementServiceUtils.applyStandingWeight(
 	frameDt: number
 )
 	local groundPart = move.groundPart
+
 	if not move.onGround or groundPart == nil or groundPart.Parent == nil or self:movablePart(groundPart) == nil then
 		return
 	end
-	local contactPoint = Vector3.new(move.origin.X, move.groundContactY, move.origin.Z)
+
+	local contactPoint = Vector3.new(move.position.X, move.groundContactY, move.position.Z)
 	local weightImpulse = Vector3.new(0, -hullMass * Workspace.Gravity * frameDt, 0)
+
 	groundPart:ApplyImpulseAtPosition(weightImpulse, contactPoint)
 end
 
@@ -412,9 +463,11 @@ function MovementServiceUtils.terrainWaterAt(_self: MovementServiceUtils, point:
 		math.floor(point.Y / TERRAIN_VOXEL_SIZE) * TERRAIN_VOXEL_SIZE,
 		math.floor(point.Z / TERRAIN_VOXEL_SIZE) * TERRAIN_VOXEL_SIZE
 	)
+
 	local cellRegion = Region3.new(cellMin, cellMin + Vector3.one * TERRAIN_VOXEL_SIZE)
 	local voxels = table.pack(terrain:ReadVoxels(cellRegion, TERRAIN_VOXEL_SIZE))
 	local materials: any = voxels[1]
+
 	return materials[1][1][1] == Enum.Material.Water
 end
 
@@ -426,6 +479,7 @@ function MovementServiceUtils.waterContains(
 	for part in waterParts do
 		local localPoint = part.CFrame:PointToObjectSpace(point)
 		local halfSize = part.Size * 0.5
+
 		if
 			math.abs(localPoint.X) <= halfSize.X
 			and math.abs(localPoint.Y) <= halfSize.Y
@@ -434,6 +488,7 @@ function MovementServiceUtils.waterContains(
 			return true
 		end
 	end
+
 	return self:terrainWaterAt(point)
 end
 
@@ -445,13 +500,15 @@ function MovementServiceUtils.updateWaterLevel(
 	hullHeight: number,
 	eyeStuds: number
 ): boolean
-	local origin = move.origin
-	local level = if not self:waterContains(origin + Vector3.new(0, waterFeetOffset, 0), waterParts)
+	local position = move.position
+	local level = if not self:waterContains(position + Vector3.new(0, waterFeetOffset, 0), waterParts)
 		then 0
-		elseif not self:waterContains(origin + Vector3.new(0, hullHeight * 0.5, 0), waterParts) then 1
-		elseif self:waterContains(origin + Vector3.new(0, eyeStuds, 0), waterParts) then 3
+		elseif not self:waterContains(position + Vector3.new(0, hullHeight * 0.5, 0), waterParts) then 1
+		elseif self:waterContains(position + Vector3.new(0, eyeStuds, 0), waterParts) then 3
 		else 2
+
 	move.waterLevel = level
+
 	return level > 1
 end
 
@@ -460,6 +517,7 @@ function MovementServiceUtils.clampVelocity(_self: MovementServiceUtils, move: M
 	local x = if velocity.X == velocity.X then math.clamp(velocity.X, -maxVelocityStuds, maxVelocityStuds) else 0
 	local y = if velocity.Y == velocity.Y then math.clamp(velocity.Y, -maxVelocityStuds, maxVelocityStuds) else 0
 	local z = if velocity.Z == velocity.Z then math.clamp(velocity.Z, -maxVelocityStuds, maxVelocityStuds) else 0
+
 	move.velocity = Vector3.new(x, y, z)
 end
 
@@ -471,6 +529,7 @@ function MovementServiceUtils.applyHalfGravity(
 	maxVelocityStuds: number
 )
 	move.velocity -= Vector3.new(0, gravityStuds * 0.5 * substepDt, 0)
+
 	self:clampVelocity(move, maxVelocityStuds)
 end
 
@@ -494,6 +553,7 @@ function MovementServiceUtils.landOnGround(
 	move.groundContactY = groundTrace.position.Y
 	move.surfaceFriction = groundSurfaceFriction
 	move.waterJumpTime = MIN_WATER_JUMP_TIME
+
 	self:zeroVerticalVelocity(move)
 end
 
@@ -511,33 +571,40 @@ function MovementServiceUtils.categorizePosition(
 	groundSurfaceFriction: number
 )
 	move.surfaceFriction = 1
+
 	self:updateWaterLevel(move, waterParts, waterFeetOffset, hullSize.Y, eyeStuds)
 
 	if move.velocity.Y > launchSpeed then
 		self:leaveGround(move)
+
 		return
 	end
 
-	local origin = move.origin
+	local position = move.position
 	local probeOffset = Vector3.new(0, groundProbeDepth, 0)
-	local centerTrace = self:traceHull(origin, origin - probeOffset, hullSize.X, hullSize.Y, traceParams)
+	local centerTrace = self:traceHull(position, position - probeOffset, hullSize.X, hullSize.Y, traceParams)
 	local groundTrace = centerTrace
 
 	if centerTrace.instance and centerTrace.normal.Y < walkableNormalY then
 		local quarterWidth = hullSize.X / 4
+
 		local quarterOffsets = {
 			Vector3.new(-quarterWidth, 0, -quarterWidth),
 			Vector3.new(quarterWidth, 0, quarterWidth),
 			Vector3.new(-quarterWidth, 0, quarterWidth),
 			Vector3.new(quarterWidth, 0, -quarterWidth),
 		}
+
 		for _, quarterOffset in quarterOffsets do
-			local quarterOrigin = origin + quarterOffset
+			local quarterOrigin = position + quarterOffset
+
 			groundTrace =
 				self:traceHull(quarterOrigin, quarterOrigin - probeOffset, hullSize.X / 2, hullSize.Y, traceParams)
+
 			if groundTrace.instance and groundTrace.normal.Y >= walkableNormalY then
 				break
 			end
+
 			groundTrace = centerTrace
 		end
 	end
@@ -546,6 +613,7 @@ function MovementServiceUtils.categorizePosition(
 		self:landOnGround(move, groundTrace, groundSurfaceFriction)
 	else
 		self:leaveGround(move)
+
 		if move.velocity.Y > 0 then
 			move.surfaceFriction = 0.25
 		end
@@ -561,16 +629,17 @@ function MovementServiceUtils.unstickFromGround(
 	groundProbeDepth: number,
 	walkableNormalY: number
 )
-	local origin = move.origin
+	local position = move.position
 	local trace = self:traceHull(
-		origin + Vector3.new(0, stepStuds, 0),
-		origin - Vector3.new(0, groundProbeDepth, 0),
+		position + Vector3.new(0, stepStuds, 0),
+		position - Vector3.new(0, groundProbeDepth, 0),
 		hullSize.X,
 		hullSize.Y,
 		traceParams
 	)
-	if trace.instance and trace.normal.Y >= walkableNormalY and trace.endPos.Y > origin.Y then
-		move.origin = trace.endPos
+
+	if trace.instance and trace.normal.Y >= walkableNormalY and trace.endPos.Y > position.Y then
+		move.position = trace.endPos
 	end
 end
 
@@ -598,71 +667,87 @@ function MovementServiceUtils.tryPlayerMove(
 			break
 		end
 
-		local destination = move.origin + move.velocity * timeLeft
+		local destination = move.position + move.velocity * timeLeft
 		local trace = if firstDestination
 				and firstTrace
 				and destination == firstDestination
 			then firstTrace
-			else self:traceHull(move.origin, destination, hullSize.X, hullSize.Y, traceParams)
+			else self:traceHull(move.position, destination, hullSize.X, hullSize.Y, traceParams)
 
 		totalFraction += trace.fraction
+
 		if trace.fraction > 0 then
-			move.origin = trace.endPos
+			move.position = trace.endPos
 			planeCount = 0
 			originalVelocity = move.velocity
 		end
+
 		if trace.fraction == 1 then
 			break
 		end
 
 		self:recordTouch(touchedParts, trace, move.velocity)
+
 		timeLeft -= timeLeft * trace.fraction
 
 		if planeCount >= 5 then
 			move.velocity = Vector3.zero
+
 			break
 		end
+
 		planeCount += 1
 		planes[planeCount] = trace.normal
 
 		if planeCount ~= 1 or move.onGround then
 			local planeIndex = 1
+
 			while planeIndex <= planeCount do
 				move.velocity = self:clipVelocity(originalVelocity, planes[planeIndex], 1)
+
 				local otherIndex = 1
+
 				while
 					otherIndex <= planeCount
 					and (otherIndex == planeIndex or not (move.velocity:Dot(planes[otherIndex]) < 0))
 				do
 					otherIndex += 1
 				end
+
 				if planeCount < otherIndex then
 					break
 				end
+
 				planeIndex += 1
 			end
 
 			if planeCount < planeIndex then
 				if planeCount == 2 then
 					local crease = planes[1]:Cross(planes[2])
+
 					if crease.Magnitude > 0 then
 						crease = crease.Unit
 					end
+
 					move.velocity = crease * crease:Dot(move.velocity)
 				else
 					move.velocity = Vector3.zero
+
 					break
 				end
 			end
 
 			if move.velocity:Dot(primalVelocity) <= 0 then
 				move.velocity = Vector3.zero
+
 				break
 			end
 		else
 			local plane = planes[1]
 			local overbounce = if plane.Y > walkableNormalY then 1 else 1 + bounce * (1 - move.surfaceFriction)
+
 			originalVelocity = self:clipVelocity(originalVelocity, plane, overbounce)
+
 			move.velocity = originalVelocity
 		end
 	end
@@ -682,9 +767,11 @@ function MovementServiceUtils.wishDirection(
 ): (Vector3, number)
 	local wish = wishForward * forwardMove + wishRight * sideMove
 	local magnitude = wish.Magnitude
+
 	if magnitude < 1e-6 then
 		return Vector3.zero, 0
 	end
+
 	return wish / magnitude, math.min(magnitude, walkSpeedStuds)
 end
 
@@ -697,10 +784,13 @@ function MovementServiceUtils.accelerate(
 	substepDt: number
 )
 	local addSpeed = wishSpeed - move.velocity:Dot(wishDir)
+
 	if addSpeed <= 0 then
 		return
 	end
+
 	local accelerationSpeed = math.min(acceleration * substepDt * wishSpeed * move.surfaceFriction, addSpeed)
+
 	move.velocity += wishDir * accelerationSpeed
 end
 
@@ -716,11 +806,15 @@ function MovementServiceUtils.airAccelerate(
 	if move.waterJumpTime ~= MIN_WATER_JUMP_TIME then
 		return
 	end
+
 	local addSpeed = math.min(wishSpeed, airSpeedCapStuds) - move.velocity:Dot(wishDir)
+
 	if addSpeed <= 0 then
 		return
 	end
+
 	local accelerationSpeed = math.min(acceleration * wishSpeed * substepDt * move.surfaceFriction, addSpeed)
+
 	move.velocity += wishDir * accelerationSpeed
 end
 
@@ -735,19 +829,24 @@ function MovementServiceUtils.applyGroundFriction(
 	if move.waterJumpTime ~= MIN_WATER_JUMP_TIME then
 		return
 	end
+
 	local velocity = move.velocity
 	local speed = velocity.Magnitude
+
 	if speed < minFrictionSpeed then
 		return
 	end
 
 	local drop = 0
+
 	if move.onGround then
 		local control = if speed < stopSpeedStuds then stopSpeedStuds else speed
+
 		drop = control * friction * move.surfaceFriction * substepDt
 	end
 
 	local newSpeed = math.max(speed - drop, 0)
+
 	if newSpeed ~= speed then
 		move.velocity = velocity * (newSpeed / speed)
 	end
@@ -763,18 +862,25 @@ function MovementServiceUtils.stayOnGround(
 	walkableNormalY: number,
 	stayOnGroundMinDrop: number
 )
-	local origin = move.origin
-	local raisedOrigin =
-		self:traceHull(origin, origin + Vector3.new(0, groundProbeDepth, 0), hullSize.X, hullSize.Y, traceParams).endPos
+	local position = move.position
+
+	local raisedOrigin = self:traceHull(
+		position,
+		position + Vector3.new(0, groundProbeDepth, 0),
+		hullSize.X,
+		hullSize.Y,
+		traceParams
+	).endPos
 	local trace =
-		self:traceHull(raisedOrigin, origin - Vector3.new(0, stepStuds, 0), hullSize.X, hullSize.Y, traceParams)
+		self:traceHull(raisedOrigin, position - Vector3.new(0, stepStuds, 0), hullSize.X, hullSize.Y, traceParams)
+
 	if
 		trace.fraction > 0
 		and trace.fraction < 1
 		and trace.normal.Y >= walkableNormalY
-		and math.abs(origin.Y - trace.endPos.Y) > stayOnGroundMinDrop
+		and math.abs(position.Y - trace.endPos.Y) > stayOnGroundMinDrop
 	then
-		move.origin = trace.endPos
+		move.position = trace.endPos
 	end
 end
 
@@ -791,7 +897,7 @@ function MovementServiceUtils.stepMove(
 	firstDestination: Vector3,
 	firstTrace: TraceResult
 )
-	local startOrigin, startVelocity = move.origin, move.velocity
+	local startOrigin, startVelocity = move.position, move.velocity
 
 	self:tryPlayerMove(
 		move,
@@ -804,36 +910,41 @@ function MovementServiceUtils.stepMove(
 		firstDestination,
 		firstTrace
 	)
-	local flatOrigin, flatVelocity = move.origin, move.velocity
+	local flatOrigin, flatVelocity = move.position, move.velocity
 
-	move.origin, move.velocity = startOrigin, startVelocity
-	move.origin = self:traceHull(
-		move.origin,
-		move.origin + Vector3.new(0, stepStuds + DIST_EPSILON, 0),
+	move.position, move.velocity = startOrigin, startVelocity
+	move.position = self:traceHull(
+		move.position,
+		move.position + Vector3.new(0, stepStuds + DIST_EPSILON, 0),
 		hullSize.X,
 		hullSize.Y,
 		traceParams
 	).endPos
+
 	self:tryPlayerMove(move, hullSize, touchedParts, traceParams, substepDt, walkableNormalY, bounce, nil, nil)
 
 	local downTrace = self:traceHull(
-		move.origin,
-		move.origin - Vector3.new(0, stepStuds + DIST_EPSILON, 0),
+		move.position,
+		move.position - Vector3.new(0, stepStuds + DIST_EPSILON, 0),
 		hullSize.X,
 		hullSize.Y,
 		traceParams
 	)
+
 	if downTrace.normal.Y < walkableNormalY then
-		move.origin, move.velocity = flatOrigin, flatVelocity
+		move.position, move.velocity = flatOrigin, flatVelocity
+
 		return
 	end
 
-	move.origin = downTrace.endPos
-	local steppedOrigin = move.origin
+	move.position = downTrace.endPos
+
+	local steppedOrigin = move.position
 	local flatDistanceSquared = (flatOrigin.X - startOrigin.X) ^ 2 + (flatOrigin.Z - startOrigin.Z) ^ 2
 	local steppedDistanceSquared = (steppedOrigin.X - startOrigin.X) ^ 2 + (steppedOrigin.Z - startOrigin.Z) ^ 2
+
 	if flatDistanceSquared > steppedDistanceSquared then
-		move.origin, move.velocity = flatOrigin, flatVelocity
+		move.position, move.velocity = flatOrigin, flatVelocity
 	else
 		move.velocity = Vector3.new(move.velocity.X, flatVelocity.Y, move.velocity.Z)
 	end
@@ -868,13 +979,16 @@ function MovementServiceUtils.walkMove(
 
 	if move.velocity.Magnitude < minMoveSpeed then
 		move.velocity = Vector3.zero
+
 		return
 	end
 
-	local destination = move.origin + move.velocity * substepDt
-	local trace = self:traceHull(move.origin, destination, hullSize.X, hullSize.Y, traceParams)
+	local destination = move.position + move.velocity * substepDt
+	local trace = self:traceHull(move.position, destination, hullSize.X, hullSize.Y, traceParams)
+
 	if trace.fraction == 1 then
-		move.origin = trace.endPos
+		move.position = trace.endPos
+
 		self:stayOnGround(
 			move,
 			hullSize,
@@ -897,6 +1011,7 @@ function MovementServiceUtils.walkMove(
 			destination,
 			trace
 		)
+
 		self:stayOnGround(
 			move,
 			hullSize,
@@ -927,16 +1042,20 @@ function MovementServiceUtils.airMove(
 	bounce: number
 )
 	local wishDir, wishSpeed = self:wishDirection(wishForward, wishRight, forwardMove, sideMove, walkSpeedStuds)
+
 	self:airAccelerate(move, wishDir, wishSpeed, airAccelerate, airSpeedCapStuds, substepDt)
 	self:tryPlayerMove(move, hullSize, touchedParts, traceParams, substepDt, walkableNormalY, bounce, nil, nil)
 end
 
 function MovementServiceUtils.limitBunnyHopSpeed(_self: MovementServiceUtils, move: MoveState, walkSpeedStuds: number)
 	local speedCap = walkSpeedStuds * 1.2
+
 	if speedCap <= 0 then
 		return
 	end
+
 	local speed = move.velocity.Magnitude
+
 	if speedCap < speed then
 		move.velocity *= speedCap / speed
 	end
@@ -956,12 +1075,15 @@ function MovementServiceUtils.tryJump(
 )
 	if move.waterJumpTime ~= MIN_WATER_JUMP_TIME then
 		move.waterJumpTime = math.max(move.waterJumpTime - substepDt, MIN_WATER_JUMP_TIME)
+
 		return
 	end
 
 	if move.waterLevel >= 2 then
 		self:leaveGround(move)
+
 		move.velocity = Vector3.new(move.velocity.X, swimUpSpeed, move.velocity.Z)
+
 		return
 	end
 
@@ -971,14 +1093,18 @@ function MovementServiceUtils.tryJump(
 		end
 
 		self:leaveGround(move)
+
 		if not enableBunnyHopping then
 			self:limitBunnyHopSpeed(move, walkSpeedStuds)
 		end
+
 		move.velocity += Vector3.new(0, jumpPowerStuds, 0)
+
 		self:applyHalfGravity(move, gravityStuds, substepDt, maxVelocityStuds)
 
 		move.jumpSpent = true
 		move.jumpCount += 1
+
 		return
 	end
 
@@ -1023,9 +1149,11 @@ function MovementServiceUtils.handleLanding(
 	if not move.onGround or move.fallVelocity <= 0 then
 		return
 	end
+
 	if landSlow and move.fallVelocity > landSlowFallSpeed and move.waterLevel == 0 then
 		move.velocity = Vector3.new(move.velocity.X * 0.75, move.velocity.Y, move.velocity.Z * 0.75)
 	end
+
 	move.fallVelocity = 0
 end
 
@@ -1052,28 +1180,34 @@ function MovementServiceUtils.tryStartWaterJump(
 	end
 
 	local flatForward = self:withoutVertical(viewForward)
+
 	if flatForward.Magnitude < 1e-6 then
 		return
 	end
+
 	flatForward = flatForward.Unit
 
 	local flatVelocity = self:withoutVertical(move.velocity)
+
 	if flatVelocity.Magnitude > 0 and flatVelocity.Unit:Dot(flatForward) < 0 then
 		return
 	end
 
 	local reach = flatForward * waterJumpReach
-	local waistOrigin = move.origin + Vector3.new(0, hullSize.Y * 0.5, 0)
+	local waistOrigin = move.position + Vector3.new(0, hullSize.Y * 0.5, 0)
 	local wallTrace = self:traceHull(waistOrigin, waistOrigin + reach, hullSize.X, hullSize.Y, traceParams)
+
 	if wallTrace.fraction >= 1 then
 		return
 	end
 
 	local pushOffVelocity = -wallTrace.normal * waterJumpPushSpeed
-	local ledgeOrigin = Vector3.new(waistOrigin.X, move.origin.Y + eyeStuds + waterJumpClearance, waistOrigin.Z)
+	local ledgeOrigin = Vector3.new(waistOrigin.X, move.position.Y + eyeStuds + waterJumpClearance, waistOrigin.Z)
+
 	if not self:hullFits(ledgeOrigin, fitProbe, overlapParams) then
 		return
 	end
+
 	if self:traceHull(ledgeOrigin, ledgeOrigin + reach, hullSize.X, hullSize.Y, traceParams).fraction < 1 then
 		return
 	end
@@ -1086,6 +1220,7 @@ function MovementServiceUtils.tryStartWaterJump(
 		hullSize.Y,
 		traceParams
 	)
+
 	if landingTrace.fraction < 1 and landingTrace.normal.Y >= walkableNormalY then
 		move.waterJumpVelocity = pushOffVelocity
 		move.velocity = Vector3.new(move.velocity.X, waterJumpLiftSpeed, move.velocity.Z)
@@ -1103,14 +1238,17 @@ function MovementServiceUtils.continueWaterJump(
 	if move.waterJumpTime > waterJumpMaxMs then
 		move.waterJumpTime = waterJumpMaxMs
 	end
+
 	if move.waterJumpTime == MIN_WATER_JUMP_TIME then
 		return
 	end
 
 	move.waterJumpTime -= substepDt * 1000
+
 	if move.waterJumpTime <= MIN_WATER_JUMP_TIME or move.waterLevel == 0 then
 		move.waterJumpTime = MIN_WATER_JUMP_TIME
 	end
+
 	move.velocity = Vector3.new(move.waterJumpVelocity.X, move.velocity.Y, move.waterJumpVelocity.Z)
 end
 
@@ -1136,6 +1274,7 @@ function MovementServiceUtils.waterMove(
 	bounce: number
 )
 	local wishVelocity = viewForward * forwardMove + wishRight * sideMove
+
 	if move.jumpHeld then
 		wishVelocity += Vector3.new(0, walkSpeedStuds, 0)
 	elseif forwardMove == 0 and sideMove == 0 then
@@ -1146,34 +1285,43 @@ function MovementServiceUtils.waterMove(
 
 	local wishSpeed = wishVelocity.Magnitude
 	local wishDir = if wishSpeed > 0 then wishVelocity / wishSpeed else Vector3.zero
+
 	if walkSpeedStuds < wishSpeed then
 		wishSpeed = walkSpeedStuds
 	end
+
 	wishSpeed *= 0.8
 
 	local speed = move.velocity.Magnitude
 	local newSpeed = 0
+
 	if speed > 0 then
 		newSpeed = speed - substepDt * speed * friction * move.surfaceFriction
+
 		if newSpeed < minFrictionSpeed then
 			newSpeed = 0
 		end
+
 		move.velocity *= newSpeed / speed
 	end
 
 	if minFrictionSpeed <= wishSpeed then
 		local addSpeed = wishSpeed - newSpeed
+
 		if addSpeed > 0 then
 			local accelerationSpeed = math.min(accelerate * wishSpeed * substepDt * move.surfaceFriction, addSpeed)
+
 			move.velocity += wishDir * accelerationSpeed
 		end
 	end
 
-	local destination = move.origin + move.velocity * substepDt
-	local trace = self:traceHull(move.origin, destination, hullSize.X, hullSize.Y, traceParams)
+	local destination = move.position + move.velocity * substepDt
+	local trace = self:traceHull(move.position, destination, hullSize.X, hullSize.Y, traceParams)
+
 	if trace.fraction == 1 then
 		local raisedDestination = destination + Vector3.new(0, stepStuds + waterFeetOffset, 0)
-		move.origin = self:traceHull(raisedDestination, destination, hullSize.X, hullSize.Y, traceParams).endPos
+
+		move.position = self:traceHull(raisedDestination, destination, hullSize.X, hullSize.Y, traceParams).endPos
 	elseif move.onGround then
 		self:stepMove(
 			move,
@@ -1209,25 +1357,19 @@ function MovementServiceUtils.fullWalkMove(
 	landedThisTick: boolean,
 	config: {
 		waterFeetOffset: number,
-		eyeStuds: number,
 		gravityStuds: number,
-		substepDt: number,
 		maxVelocityStuds: number,
-		waterJumpMaxMs: number,
 		waterJumpFallLimit: number,
 		waterJumpReach: number,
 		waterJumpPushSpeed: number,
 		waterJumpClearance: number,
 		waterJumpLandingDepth: number,
-		walkableNormalY: number,
 		waterJumpLiftSpeed: number,
-		waterJumpDurationMs: number,
 		swimUpSpeed: number,
 		autoBunnyHopping: boolean,
 		enableBunnyHopping: boolean,
 		walkSpeedStuds: number,
 		jumpPowerStuds: number,
-		stopSpeedStuds: number,
 		minFrictionSpeed: number,
 		friction: number,
 		accelerate: number,
@@ -1235,33 +1377,22 @@ function MovementServiceUtils.fullWalkMove(
 		airSpeedCapStuds: number,
 		launchSpeed: number,
 		groundProbeDepth: number,
-		groundSurfaceFriction: number,
 		minMoveSpeed: number,
-		stepStuds: number,
 		stayOnGroundMinDrop: number,
-		bounce: number,
-		landSlow: boolean,
 		landSlowFallSpeed: number,
 	}
 )
-	if not self:updateWaterLevel(move, waterParts, config.waterFeetOffset, hullSize.Y, config.eyeStuds) then
-		self:applyHalfGravity(move, config.gravityStuds, config.substepDt, config.maxVelocityStuds)
+	if not self:updateWaterLevel(move, waterParts, config.waterFeetOffset, hullSize.Y, EYE_STUDS) then
+		self:applyHalfGravity(move, config.gravityStuds, SUBSTEP_DT, config.maxVelocityStuds)
 	end
 
 	if move.waterJumpTime ~= MIN_WATER_JUMP_TIME then
-		self:continueWaterJump(move, config.substepDt, config.waterJumpMaxMs)
-		self:tryPlayerMove(
-			move,
-			hullSize,
-			touchedParts,
-			traceParams,
-			config.substepDt,
-			config.walkableNormalY,
-			config.bounce,
-			nil,
-			nil
-		)
-		self:updateWaterLevel(move, waterParts, config.waterFeetOffset, hullSize.Y, config.eyeStuds)
+		self:continueWaterJump(move, SUBSTEP_DT, WATER_JUMP_MAX_MS)
+
+		self:tryPlayerMove(move, hullSize, touchedParts, traceParams, SUBSTEP_DT, WALKABLE_NORMAL_Y, BOUNCE, nil, nil)
+
+		self:updateWaterLevel(move, waterParts, config.waterFeetOffset, hullSize.Y, EYE_STUDS)
+
 		return
 	end
 
@@ -1277,20 +1408,22 @@ function MovementServiceUtils.fullWalkMove(
 				config.waterJumpFallLimit,
 				config.waterJumpReach,
 				config.waterJumpPushSpeed,
-				config.eyeStuds,
+				EYE_STUDS,
 				config.waterJumpClearance,
 				config.waterJumpLandingDepth,
-				config.walkableNormalY,
+				WALKABLE_NORMAL_Y,
 				config.waterJumpLiftSpeed,
-				config.waterJumpDurationMs
+				WATER_JUMP_DURATION_MS
 			)
 		end
+
 		if move.velocity.Y < 0 and move.waterJumpTime ~= MIN_WATER_JUMP_TIME then
 			move.waterJumpTime = MIN_WATER_JUMP_TIME
 		end
+
 		self:updateJumpInput(
 			move,
-			config.substepDt,
+			SUBSTEP_DT,
 			config.swimUpSpeed,
 			config.autoBunnyHopping,
 			config.enableBunnyHopping,
@@ -1299,6 +1432,7 @@ function MovementServiceUtils.fullWalkMove(
 			config.gravityStuds,
 			config.maxVelocityStuds
 		)
+
 		self:waterMove(
 			move,
 			hullSize,
@@ -1310,36 +1444,39 @@ function MovementServiceUtils.fullWalkMove(
 			sideMove,
 			config.walkSpeedStuds,
 			config.sinkSpeed,
-			config.substepDt,
+			SUBSTEP_DT,
 			config.friction,
 			config.minFrictionSpeed,
 			config.accelerate,
-			config.stepStuds,
+			STEP_STUDS,
 			config.waterFeetOffset,
-			config.walkableNormalY,
-			config.bounce
+			WALKABLE_NORMAL_Y,
+			BOUNCE
 		)
+
 		self:categorizePosition(
 			move,
 			hullSize,
 			traceParams,
 			waterParts,
 			config.waterFeetOffset,
-			config.eyeStuds,
+			EYE_STUDS,
 			config.launchSpeed,
 			config.groundProbeDepth,
-			config.walkableNormalY,
-			config.groundSurfaceFriction
+			WALKABLE_NORMAL_Y,
+			GROUND_SURFACE_FRICTION
 		)
+
 		if move.onGround then
 			self:zeroVerticalVelocity(move)
 		end
+
 		return
 	end
 
 	self:updateJumpInput(
 		move,
-		config.substepDt,
+		SUBSTEP_DT,
 		config.swimUpSpeed,
 		config.autoBunnyHopping,
 		config.enableBunnyHopping,
@@ -1348,18 +1485,15 @@ function MovementServiceUtils.fullWalkMove(
 		config.gravityStuds,
 		config.maxVelocityStuds
 	)
+
 	if move.onGround then
 		self:zeroVerticalVelocity(move)
+
 		if not landedThisTick then
-			self:applyGroundFriction(
-				move,
-				config.stopSpeedStuds,
-				config.minFrictionSpeed,
-				config.friction,
-				config.substepDt
-			)
+			self:applyGroundFriction(move, STOP_SPEED_STUDS, config.minFrictionSpeed, config.friction, SUBSTEP_DT)
 		end
 	end
+
 	self:clampVelocity(move, config.maxVelocityStuds)
 
 	if move.onGround then
@@ -1374,13 +1508,13 @@ function MovementServiceUtils.fullWalkMove(
 			sideMove,
 			config.walkSpeedStuds,
 			config.accelerate,
-			config.substepDt,
+			SUBSTEP_DT,
 			config.minMoveSpeed,
 			config.groundProbeDepth,
-			config.stepStuds,
-			config.walkableNormalY,
+			STEP_STUDS,
+			WALKABLE_NORMAL_Y,
 			config.stayOnGroundMinDrop,
-			config.bounce
+			BOUNCE
 		)
 	else
 		self:airMove(
@@ -1394,10 +1528,10 @@ function MovementServiceUtils.fullWalkMove(
 			sideMove,
 			config.walkSpeedStuds,
 			config.airAccelerate,
-			config.airSpeedCapStuds,
-			config.substepDt,
-			config.walkableNormalY,
-			config.bounce
+			config.airSpeedCapStuds * AIR_SPEED_CAP_SCALE,
+			SUBSTEP_DT,
+			WALKABLE_NORMAL_Y,
+			BOUNCE
 		)
 	end
 
@@ -1407,23 +1541,27 @@ function MovementServiceUtils.fullWalkMove(
 		traceParams,
 		waterParts,
 		config.waterFeetOffset,
-		config.eyeStuds,
+		EYE_STUDS,
 		config.launchSpeed,
 		config.groundProbeDepth,
-		config.walkableNormalY,
-		config.groundSurfaceFriction
+		WALKABLE_NORMAL_Y,
+		GROUND_SURFACE_FRICTION
 	)
+
 	self:clampVelocity(move, config.maxVelocityStuds)
+
 	if
-		not self:updateWaterLevel(move, waterParts, config.waterFeetOffset, hullSize.Y, config.eyeStuds)
+		not self:updateWaterLevel(move, waterParts, config.waterFeetOffset, hullSize.Y, EYE_STUDS)
 		and move.waterJumpTime == MIN_WATER_JUMP_TIME
 	then
-		self:applyHalfGravity(move, config.gravityStuds, config.substepDt, config.maxVelocityStuds)
+		self:applyHalfGravity(move, config.gravityStuds, SUBSTEP_DT, config.maxVelocityStuds)
 	end
+
 	if move.onGround then
 		self:zeroVerticalVelocity(move)
 	end
-	self:handleLanding(move, config.landSlow, config.landSlowFallSpeed)
+
+	self:handleLanding(move, LAND_SLOW, config.landSlowFallSpeed)
 end
 
 function MovementServiceUtils.playerMove(
@@ -1444,30 +1582,25 @@ function MovementServiceUtils.playerMove(
 	config: any
 )
 	if move.recategorize then
-		self:unstickFromGround(
-			move,
-			hullSize,
-			traceParams,
-			config.stepStuds,
-			config.groundProbeDepth,
-			config.walkableNormalY
-		)
+		self:unstickFromGround(move, hullSize, traceParams, STEP_STUDS, config.groundProbeDepth, WALKABLE_NORMAL_Y)
 	end
-	move.origin = self:resolveClearance(move.origin, hullSize, traceParams)
+
+	move.position = self:resolveClearance(move.position, hullSize, traceParams)
 
 	if move.recategorize then
 		move.recategorize = false
+
 		self:categorizePosition(
 			move,
 			hullSize,
 			traceParams,
 			waterParts,
 			config.waterFeetOffset,
-			config.eyeStuds,
+			EYE_STUDS,
 			config.launchSpeed,
 			config.groundProbeDepth,
-			config.walkableNormalY,
-			config.groundSurfaceFriction
+			WALKABLE_NORMAL_Y,
+			GROUND_SURFACE_FRICTION
 		)
 	elseif move.velocity.Y > config.ungroundSpeed then
 		self:leaveGround(move)
@@ -1510,14 +1643,14 @@ function MovementServiceUtils.runTick(
 	jumpPressed: boolean,
 	pitch: number,
 	yaw: number,
-	substepCount: number,
 	config: any
 )
-	move.prevOrigin = move.origin
+	move.prevOrigin = move.position
 	move.prevYaw = move.yaw
 
 	local forwardMove, sideMove = forwardInput * config.walkSpeedStuds, sideInput * config.walkSpeedStuds
 	local inputSpeedSquared = forwardMove * forwardMove + sideMove * sideMove
+
 	if inputSpeedSquared > 0 and config.walkSpeedStuds * config.walkSpeedStuds < inputSpeedSquared then
 		local inputScale = config.walkSpeedStuds / math.sqrt(inputSpeedSquared)
 		forwardMove *= inputScale
@@ -1526,27 +1659,31 @@ function MovementServiceUtils.runTick(
 
 	local startYaw, startPitch = move.yaw, move.pitch
 	local yawDelta = self:shortestAngleDelta(startYaw, yaw)
+
 	move.yaw, move.pitch = yaw, pitch
 
 	local freshJump = jumpDown and (jumpPressed or not move.jumpSpent)
 	local jumpCountBefore = move.jumpCount
 	local landedThisTick = false
 
-	for substep = 1, substepCount do
-		local progress = substep / substepCount
+	for substep = 1, SUBSTEP_COUNT do
+		local progress = substep / SUBSTEP_COUNT
 		local substepYaw = startYaw + yawDelta * progress
 		local wishForward = self:yawForward(substepYaw)
 		local wishRight = self:yawRight(substepYaw)
 		local viewForward = self:viewDirection(startPitch + (pitch - startPitch) * progress, substepYaw)
 
 		local jumpSpent = if substep == 1 then move.jumpSpent else jumpDown
+
 		if freshJump and move.jumpCount == jumpCountBefore then
 			jumpSpent = false
 		end
+
 		move.jumpHeld = jumpDown
 		move.jumpSpent = jumpSpent
 
 		local wasAirborne = not move.onGround
+
 		self:playerMove(
 			move,
 			hullSize,
@@ -1563,6 +1700,7 @@ function MovementServiceUtils.runTick(
 			landedThisTick,
 			config
 		)
+
 		if wasAirborne and move.onGround then
 			landedThisTick = true
 		end
@@ -1570,8 +1708,8 @@ function MovementServiceUtils.runTick(
 
 	move.jumpSpent = jumpDown
 
-	if self:isNaNVector(move.origin) then
-		move.origin = move.prevOrigin
+	if self:isNaNVector(move.position) then
+		move.position = move.prevOrigin
 		move.velocity = Vector3.zero
 	end
 end
@@ -1582,18 +1720,22 @@ function MovementServiceUtils.keyAxis(
 	negativeKey: Enum.KeyCode
 ): number
 	local value = 0
+
 	if UserInputService:IsKeyDown(positiveKey) then
 		value += 1
 	end
+
 	if UserInputService:IsKeyDown(negativeKey) then
 		value -= 1
 	end
+
 	return value
 end
 
 function MovementServiceUtils.present(self: MovementServiceUtils, move: MoveState, hull: Part, alpha: number)
-	local origin = move.prevOrigin:Lerp(move.origin, alpha)
-	self:placeHull(hull, origin, move.velocity)
+	local position = move.prevOrigin:Lerp(move.position, alpha)
+
+	self:placeHull(hull, position, move.velocity)
 end
 
 function MovementServiceUtils.process(
@@ -1606,9 +1748,6 @@ function MovementServiceUtils.process(
 	overlapParams: OverlapParams,
 	fitProbe: Part,
 	waterParts: { [BasePart]: true },
-	tickInterval: number,
-	maxTicksPerFrame: number,
-	substepCount: number,
 	jumpPressedSinceTick: boolean,
 	tickAccumulator: number,
 	config: any
@@ -1619,10 +1758,12 @@ function MovementServiceUtils.process(
 	local sideInput = if typing then 0 else self:keyAxis(Enum.KeyCode.D, Enum.KeyCode.A)
 	local jumpDown = not typing and UserInputService:IsKeyDown(Enum.KeyCode.Space)
 
-	local accumulator = math.min(tickAccumulator + frameDt, tickInterval * maxTicksPerFrame)
+	local accumulator = math.min(tickAccumulator + frameDt, TICK_INTERVAL * MAX_TICKS_PER_FRAME)
 	local jumpPressed = jumpPressedSinceTick
-	while accumulator >= tickInterval do
-		accumulator -= tickInterval
+
+	while accumulator >= TICK_INTERVAL do
+		accumulator -= TICK_INTERVAL
+
 		self:runTick(
 			move,
 			hull.Size,
@@ -1637,15 +1778,16 @@ function MovementServiceUtils.process(
 			jumpPressed,
 			pitch,
 			yaw,
-			substepCount,
 			config
 		)
+
 		jumpPressed = false
 	end
 
 	self:pushTouchedParts(touchedParts, hull.AssemblyMass)
 	self:applyStandingWeight(move, hull.AssemblyMass, frameDt)
-	self:present(move, hull, accumulator / tickInterval)
+	self:present(move, hull, accumulator / TICK_INTERVAL)
+
 	return jumpPressed, accumulator
 end
 

@@ -2,6 +2,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local React = require(ReplicatedStorage.Packages.React)
 local Sift = require(ReplicatedStorage.Packages.Sift)
+local MouseUnlocker = require(ReplicatedStorage.Source.Core.UI.Components.MouseUnlocker)
 
 local e = React.createElement
 
@@ -19,6 +20,7 @@ return function()
 		nil,
 		Sift.Dictionary.map(capturedRoots, function(root: ModuleScript, name: string)
 			return e(root, { Name = name })
-		end)
+		end),
+		e(MouseUnlocker)
 	)
 end
